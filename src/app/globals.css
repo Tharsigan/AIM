@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 214 68% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 214 68% 14%;
+    --primary: 214 68% 14%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 213 45% 94%;
+    --secondary-foreground: 214 68% 14%;
+    --muted: 214 32% 93%;
+    --muted-foreground: 215 20% 42%;
+    --accent: 213 78% 95%;
+    --accent-foreground: 214 68% 18%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 26% 88%;
+    --input: 214 26% 86%;
+    --ring: 214 68% 24%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased min-h-screen selection:bg-navy-900 selection:text-white;
+  }
+}
+
+.subtle-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(11, 31, 58, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

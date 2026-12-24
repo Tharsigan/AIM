@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AL Science — Sri Lankan GCE A/L Physics & Chemistry Learning Platform
 
 A full-stack educational web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **Supabase** (PostgreSQL, Auth, Storage, RLS), **Google Gemini API**, and **YouTube Data API v3**.
@@ -37,3 +38,6 @@ A full-stack educational web application built with **Next.js (App Router)**, **
 
 5. **Deploy to Vercel**:
    Add all `.env` variables in Vercel Project Settings -> Environment Variables and deploy.
+=======
+# AIM
+>>>>>>> c28443cc73b1181929fa9e104290d71c2b301189

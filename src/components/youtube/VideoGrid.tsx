@@ -6,6 +6,7 @@ import type { YouTubeVideo } from "@/types/database";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useI18n } from "@/i18n/provider";
 import { formatDate } from "@/lib/utils";
 
 interface VideoGridProps {
@@ -23,6 +24,7 @@ export function VideoGrid({
   initialNextPageToken = null,
   enablePagination = false,
 }: VideoGridProps) {
+  const { dict } = useI18n();
   const [videos, setVideos] = useState<YouTubeVideo[]>(initialVideos);
   const [nextPageToken, setNextPageToken] = useState<string | null>(
     initialNextPageToken
@@ -32,16 +34,15 @@ export function VideoGrid({
 
   if (!configured || error) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 text-center max-w-2xl mx-auto">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/30 p-6 text-center max-w-2xl mx-auto">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
           <AlertCircle className="h-6 w-6" />
         </div>
-        <h3 className="text-base font-semibold text-navy-900">
-          YouTube Channel Integration Not Configured
+        <h3 className="text-base font-semibold text-navy-900 dark:text-[#F1F5F9]">
+          {dict.youtube.notConfiguredTitle}
         </h3>
-        <p className="mt-1.5 text-sm text-slate-600">
-          {error ||
-            "To display videos from your YouTube channel, set YOUTUBE_CHANNEL_ID and YOUTUBE_API_KEY in your .env file."}
+        <p className="mt-1.5 text-sm text-slate-600 dark:text-[#A1AAB8]">
+          {error || dict.youtube.notConfiguredDesc}
         </p>
       </div>
     );
@@ -49,10 +50,10 @@ export function VideoGrid({
 
   if (videos.length === 0) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
-        <Youtube className="mx-auto h-10 w-10 text-slate-400 mb-3" />
-        <p className="text-sm font-medium text-slate-600">
-          No videos found on the connected YouTube channel yet.
+      <div className="rounded-2xl border border-slate-200 bg-white dark:border-[#293140] dark:bg-[#171B24] p-10 text-center">
+        <Youtube className="mx-auto h-10 w-10 text-slate-400 dark:text-[#778294] mb-3" />
+        <p className="text-sm font-medium text-slate-600 dark:text-[#A1AAB8]">
+          {dict.youtube.empty}
         </p>
       </div>
     );
@@ -87,6 +88,8 @@ export function VideoGrid({
               <img
                 src={video.thumbnailUrl}
                 alt={video.title}
+                loading="lazy"
+                decoding="async"
                 className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <button
@@ -101,30 +104,30 @@ export function VideoGrid({
             </div>
             <div className="p-5 flex-1 flex flex-col justify-between gap-4">
               <div>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-2">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#778294] mb-2">
                   <Calendar className="h-3.5 w-3.5" />
                   <span>{formatDate(video.publishedAt)}</span>
                 </div>
-                <h3 className="font-semibold text-navy-900 line-clamp-2 leading-snug">
+                <h3 className="font-semibold text-navy-900 dark:text-[#F1F5F9] line-clamp-2 leading-snug">
                   {video.title}
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-[#293140]">
                 <Button
                   size="sm"
                   className="flex-1"
                   onClick={() => setSelectedVideo(video)}
                 >
                   <Play className="h-3.5 w-3.5" />
-                  Watch Now
+                  {dict.common.view}
                 </Button>
                 <a
                   href={video.videoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-navy-900 transition-colors"
-                  title="Watch on YouTube"
+                  className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-navy-900 dark:border-[#293140] dark:text-[#A1AAB8] dark:hover:bg-[#1D2330] dark:hover:text-[#F1F5F9] transition-colors"
+                  title={dict.youtube.watchOnYoutube}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -142,7 +145,7 @@ export function VideoGrid({
             onClick={handleLoadMore}
             disabled={loadingMore}
           >
-            {loadingMore ? "Loading more videos..." : "Load More Videos"}
+            {loadingMore ? dict.youtube.loadingMore : dict.youtube.loadMore}
           </Button>
         </div>
       )}
@@ -166,7 +169,7 @@ export function VideoGrid({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <span className="text-xs text-slate-500">
-                Published on {formatDate(selectedVideo.publishedAt)}
+                {dict.youtube.publishedOn} {formatDate(selectedVideo.publishedAt)}
               </span>
               <a
                 href={selectedVideo.videoUrl}
@@ -175,7 +178,7 @@ export function VideoGrid({
                 className="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700"
               >
                 <Youtube className="h-4 w-4" />
-                Watch on YouTube
+                {dict.youtube.watchOnYoutube}
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>

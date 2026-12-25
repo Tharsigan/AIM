@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   createClient,
+  createSignedPdfUrls,
   getAuthenticatedProfile,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/server";
@@ -27,18 +28,27 @@ export async function GET() {
   }
 
   let records: Record<string, unknown>[] = [];
+  let signedUrlMap = new Map<string, string>();
+
   if (session) {
-    const { data: recs } = await supabase
-      .from("pdf_practice_records")
-      .select("*")
-      .eq("student_id", session.userId)
-      .order("submitted_at", { ascending: false });
+    const [{ data: recs }, urlMap] = await Promise.all([
+      supabase
+        .from("pdf_practice_records")
+        .select("*")
+        .eq("student_id", session.userId)
+        .order("submitted_at", { ascending: false }),
+      createSignedPdfUrls(
+        (pdfs || []).map((p) => p.storage_path).filter(Boolean),
+        900
+      ),
+    ]);
     records = recs || [];
+    signedUrlMap = urlMap;
   }
 
   const sanitizedPdfs = (pdfs || []).map((pdf) => ({
     ...pdf,
-    public_url: session ? pdf.public_url : "",
+    public_url: session ? signedUrlMap.get(pdf.storage_path) || "" : "",
     storage_path: session ? pdf.storage_path : "",
   }));
 

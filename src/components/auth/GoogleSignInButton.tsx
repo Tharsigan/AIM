@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/provider";
 
 interface GoogleSignInButtonProps {
   label?: string;
@@ -12,17 +13,16 @@ interface GoogleSignInButtonProps {
 }
 
 export function GoogleSignInButton({
-  label = "Continue with Google",
+  label,
   redirectPath = "/dashboard",
   onError,
 }: GoogleSignInButtonProps) {
+  const { dict } = useI18n();
   const [loading, setLoading] = useState(false);
 
   const handleGoogleSignIn = async () => {
     if (!isSupabaseConfigured()) {
-      onError?.(
-        "Supabase is not configured yet. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your .env file."
-      );
+      onError?.(dict.auth.notConfigured);
       return;
     }
 
@@ -60,7 +60,7 @@ export function GoogleSignInButton({
       type="button"
       variant="outline"
       size="lg"
-      className="w-full bg-white hover:bg-slate-50 border-slate-300 text-navy-900 font-medium"
+      className="w-full bg-white hover:bg-slate-50 border-slate-300 text-navy-900 dark:bg-[#1D2330] dark:hover:bg-[#252D3D] dark:border-[#293140] dark:text-[#F1F5F9] font-medium"
       onClick={handleGoogleSignIn}
       disabled={loading}
     >
@@ -86,7 +86,7 @@ export function GoogleSignInButton({
           />
         </svg>
       )}
-      <span>{loading ? "Connecting to Google..." : label}</span>
+      <span>{loading ? dict.common.loading : label || dict.auth.continueWithGoogle}</span>
     </Button>
   );
 }

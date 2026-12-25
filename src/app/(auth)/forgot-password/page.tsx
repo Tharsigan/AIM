@@ -8,8 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/i18n/provider";
 
 export default function ForgotPasswordPage() {
+  const { dict } = useI18n();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
@@ -43,12 +45,12 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50 dark:bg-[#0B0D12]">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="text-center space-y-2">
-          <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">{dict.auth.forgotTitle}</CardTitle>
           <CardDescription>
-            Enter your registered email to receive a password reset link
+            {dict.auth.forgotSubtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -58,12 +60,11 @@ export default function ForgotPasswordPage() {
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <p className="text-sm text-slate-600">
-                Password reset instructions have been sent to{" "}
-                <strong>{email}</strong>.
+                {dict.auth.checkEmailReset} ({email})
               </p>
               <Link href="/login" className="block">
                 <Button variant="outline" className="w-full">
-                  Back to Login
+                  {dict.auth.backToLogin}
                 </Button>
               </Link>
             </div>
@@ -76,11 +77,11 @@ export default function ForgotPasswordPage() {
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label htmlFor="email">Email Address</Label>
+                <Label htmlFor="email">{dict.auth.email}</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="student@example.com"
+                  placeholder={dict.auth.emailPlaceholder}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -92,14 +93,14 @@ export default function ForgotPasswordPage() {
                 ) : (
                   <Mail className="h-4 w-4" />
                 )}
-                Send Reset Link
+                {loading ? dict.auth.sendingResetLink : dict.auth.sendResetLink}
               </Button>
               <Link
                 href="/login"
                 className="flex items-center justify-center gap-1.5 text-sm text-slate-600 hover:text-navy-900 pt-2"
               >
                 <ArrowLeft className="h-4 w-4" />
-                Back to Login
+                {dict.auth.backToLogin}
               </Link>
             </form>
           )}

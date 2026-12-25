@@ -8,9 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/i18n/provider";
 
 export default function AdminSettingsPage() {
   const { toast } = useToast();
+  const { dict } = useI18n();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -49,12 +51,12 @@ export default function AdminSettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Save Failed", message: data.error, type: "error" });
+        toast({ title: dict.common.error, message: data.error, type: "error" });
         return;
       }
       toast({
-        title: "Settings Saved",
-        message: "Website settings have been updated.",
+        title: dict.common.success,
+        message: dict.admin.settingsSaved,
         type: "success",
       });
     } finally {
@@ -66,7 +68,7 @@ export default function AdminSettingsPage() {
     return (
       <div className="flex items-center justify-center py-24 text-slate-500 gap-2">
         <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading settings...</span>
+        <span>{dict.common.loading}</span>
       </div>
     );
   }
@@ -74,12 +76,11 @@ export default function AdminSettingsPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-navy-900 tracking-tight">
-          Website Settings
+        <h1 className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+          {dict.admin.settingsTitle}
         </h1>
-        <p className="text-slate-600 mt-1">
-          Configure the WhatsApp Community invitation link, contact details, and
-          platform description.
+        <p className="text-slate-600 dark:text-[#A1AAB8] mt-1">
+          {dict.admin.settingsSubtitle}
         </p>
       </div>
 
@@ -87,17 +88,16 @@ export default function AdminSettingsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            General & Community Configuration
+            {dict.admin.settingsTitle}
           </CardTitle>
           <CardDescription>
-            Changes apply immediately across the Home Page, Student Dashboard, and
-            Footer.
+            {dict.admin.settingsSubtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="whatsapp">WhatsApp Community Invitation Link</Label>
+              <Label htmlFor="whatsapp">{dict.admin.whatsappUrlLabel}</Label>
               <Input
                 id="whatsapp"
                 type="url"
@@ -110,7 +110,7 @@ export default function AdminSettingsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email">Contact Email</Label>
+                <Label htmlFor="email">{dict.admin.contactEmailLabel}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -120,7 +120,7 @@ export default function AdminSettingsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="phone">Contact Phone</Label>
+                <Label htmlFor="phone">{dict.admin.contactPhoneLabel}</Label>
                 <Input
                   id="phone"
                   value={contactPhone}
@@ -131,7 +131,7 @@ export default function AdminSettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="desc">Website Description</Label>
+              <Label htmlFor="desc">{dict.admin.siteDescriptionLabel}</Label>
               <Textarea
                 id="desc"
                 rows={3}
@@ -147,7 +147,7 @@ export default function AdminSettingsPage() {
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              Save Website Settings
+              {saving ? dict.common.saving : dict.admin.saveSettings}
             </Button>
           </form>
         </CardContent>

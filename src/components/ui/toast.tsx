@@ -39,32 +39,32 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map((item) => (
           <div
             key={item.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-4 shadow-lg bg-white animate-fade-in ${
+            className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-4 shadow-lg bg-white dark:bg-[#171B24] animate-fade-in ${
               item.type === "success"
-                ? "border-emerald-200"
+                ? "border-emerald-200 dark:border-emerald-800/70"
                 : item.type === "error"
-                ? "border-red-200"
-                : "border-navy-200"
+                ? "border-red-200 dark:border-red-800/70"
+                : "border-navy-200 dark:border-[#293140]"
             }`}
           >
             {item.type === "success" && (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             )}
             {item.type === "error" && (
-              <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             )}
             {item.type === "info" && (
-              <Info className="h-5 w-5 text-navy-600 shrink-0 mt-0.5" />
+              <Info className="h-5 w-5 text-navy-600 dark:text-navy-400 shrink-0 mt-0.5" />
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-navy-900">{item.title}</p>
+              <p className="text-sm font-semibold text-navy-900 dark:text-[#F1F5F9]">{item.title}</p>
               {item.message && (
-                <p className="text-xs text-slate-600 mt-0.5">{item.message}</p>
+                <p className="text-xs text-slate-600 dark:text-[#A1AAB8] mt-0.5">{item.message}</p>
               )}
             </div>
             <button
               onClick={() => setItems((prev) => prev.filter((i) => i.id !== item.id))}
-              className="text-slate-400 hover:text-navy-900"
+              className="text-slate-400 hover:text-navy-900 dark:text-[#778294] dark:hover:text-[#F1F5F9]"
             >
               <X className="h-4 w-4" />
             </button>

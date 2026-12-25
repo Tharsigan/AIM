@@ -142,3 +142,33 @@ export async function requirePrimaryAdmin(): Promise<{
   }
   return session;
 }
+
+/**
+ * Generates short-lived signed URLs for private PDFs in the `pdf-resources` bucket.
+ * Returns a Map<storagePath, signedUrl>.
+ */
+export async function createSignedPdfUrls(
+  storagePaths: string[],
+  expiresInSeconds = 900
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const uniquePaths = Array.from(new Set(storagePaths.filter(Boolean)));
+  if (uniquePaths.length === 0) return result;
+
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.storage
+      .from("pdf-resources")
+      .createSignedUrls(uniquePaths, expiresInSeconds);
+
+    if (error || !data) return result;
+    for (const item of data) {
+      if (item.path && item.signedUrl) {
+        result.set(item.path, item.signedUrl);
+      }
+    }
+    return result;
+  } catch {
+    return result;
+  }
+}

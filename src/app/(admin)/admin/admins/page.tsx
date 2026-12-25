@@ -17,11 +17,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/i18n/provider";
 import { formatDate } from "@/lib/utils";
 import type { Profile } from "@/types/database";
 
 export default function AdminAccountsPage() {
   const { toast } = useToast();
+  const { dict } = useI18n();
   const [admins, setAdmins] = useState<Profile[]>([]);
   const [isPrimary, setIsPrimary] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -114,13 +116,11 @@ export default function AdminAccountsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-navy-900 tracking-tight">
-          Admin Accounts & Approvals
+        <h1 className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+          {dict.admin.adminsTitle}
         </h1>
-        <p className="text-slate-600 mt-1">
-          Only existing admins can add new admin accounts. Accounts created by
-          secondary admins require Primary Admin approval. The Primary Admin
-          account cannot be deleted.
+        <p className="text-slate-600 dark:text-[#A1AAB8] mt-1">
+          {dict.admin.adminsSubtitle}
         </p>
       </div>
 

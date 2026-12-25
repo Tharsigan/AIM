@@ -48,12 +48,16 @@ export type PdfStatus =
   | "published"
   | "failed";
 
+export type PdfType = "question" | "answer";
+
 export interface PdfResource {
   id: string;
   title: string;
   description: string | null;
   subject_id: string;
   unit_id: string | null;
+  pdf_type?: PdfType;
+  drive_file_id?: string | null;
   storage_path: string;
   public_url: string;
   file_size: number;
@@ -69,6 +73,9 @@ export interface PdfResource {
   updated_at: string;
   subject?: Subject;
   unit?: Unit | null;
+  approved_question_count?: number;
+  total_extracted_count?: number;
+  submission_count?: number;
 }
 
 export interface QuestionOption {
@@ -91,6 +98,7 @@ export interface ExtractedQuestion {
   diagram_description: string | null;
   is_verified: boolean;
   is_approved: boolean;
+  is_rejected?: boolean;
   source_type: "ai_extracted" | "manual";
   created_at: string;
   updated_at: string;

@@ -1,3 +1,5 @@
-import PracticePage from "@/app/practice/page";
+import { redirect } from "next/navigation";
 
-export default PracticePage;
+export default function DashboardPracticeRedirectPage() {
+  redirect("/dashboard/pdf-library");
+}

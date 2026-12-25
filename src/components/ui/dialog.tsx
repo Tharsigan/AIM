@@ -47,22 +47,22 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto",
+          "relative z-10 w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-fade-in max-h-[90vh] overflow-y-auto dark:border-[#293140] dark:bg-[#171B24] dark:text-[#F1F5F9]",
           maxWidth
         )}
       >
         <button
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-900 transition-colors"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-900 dark:text-[#A1AAB8] dark:hover:bg-[#1D2330] dark:hover:text-[#F1F5F9] transition-colors"
         >
           <X className="h-5 w-5" />
         </button>
         {title && (
           <div className="mb-4 pr-8">
-            <h2 className="text-lg font-semibold text-navy-900">{title}</h2>
+            <h2 className="text-lg font-semibold text-navy-900 dark:text-[#F1F5F9]">{title}</h2>
             {description && (
-              <p className="mt-1 text-sm text-slate-500">{description}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-[#A1AAB8]">{description}</p>
             )}
           </div>
         )}

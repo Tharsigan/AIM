@@ -3,9 +3,6 @@ import { redirect } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
-  ListChecks,
-  CalendarCheck,
-  CalendarClock,
   Users,
   ShieldCheck,
   BarChart3,
@@ -18,46 +15,37 @@ const ADMIN_NAV: NavItem[] = [
   {
     href: "/admin",
     label: "Overview",
+    labelKey: "admin.navOverview",
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
     href: "/admin/pdfs",
     label: "PDF Management",
+    labelKey: "admin.navPdfs",
     icon: <FileText className="h-4 w-4" />,
-  },
-  {
-    href: "/admin/mcqs",
-    label: "MCQ Management",
-    icon: <ListChecks className="h-4 w-4" />,
-  },
-  {
-    href: "/admin/challenges",
-    label: "Daily Quiz Management",
-    icon: <CalendarCheck className="h-4 w-4" />,
-  },
-  {
-    href: "/admin/scheduler",
-    label: "Quiz Scheduling",
-    icon: <CalendarClock className="h-4 w-4" />,
   },
   {
     href: "/admin/students",
     label: "Student Management",
+    labelKey: "admin.navStudents",
     icon: <Users className="h-4 w-4" />,
   },
   {
     href: "/admin/admins",
     label: "Admin Accounts",
+    labelKey: "admin.navAdmins",
     icon: <ShieldCheck className="h-4 w-4" />,
   },
   {
     href: "/admin/analytics",
     label: "Analytics",
+    labelKey: "admin.navAnalytics",
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
     href: "/admin/settings",
     label: "Website Settings",
+    labelKey: "admin.navSettings",
     icon: <Settings className="h-4 w-4" />,
   },
 ];
@@ -86,6 +74,7 @@ export default async function AdminLayout({
     <DashboardShell
       title="AIM"
       subtitle="Admin Console"
+      subtitleKey="admin.panelSubtitle"
       navItems={ADMIN_NAV}
     >
       {children}

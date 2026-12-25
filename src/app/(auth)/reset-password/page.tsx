@@ -8,8 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useI18n } from "@/i18n/provider";
 
 export default function ResetPasswordPage() {
+  const { dict } = useI18n();
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,11 +22,11 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+      setError(dict.auth.passwordMinLength);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(dict.auth.passwordMismatch);
       return;
     }
 
@@ -43,12 +45,12 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50 dark:bg-[#0B0D12]">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="text-center space-y-2">
-          <CardTitle className="text-2xl font-bold">Set New Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">{dict.auth.resetTitle}</CardTitle>
           <CardDescription>
-            Choose a strong new password for your account
+            {dict.auth.resetSubtitle}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -60,7 +62,7 @@ export default function ResetPasswordPage() {
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="password">New Password</Label>
+              <Label htmlFor="password">{dict.auth.password}</Label>
               <Input
                 id="password"
                 type="password"
@@ -70,7 +72,7 @@ export default function ResetPasswordPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirmPassword">Confirm New Password</Label>
+              <Label htmlFor="confirmPassword">{dict.auth.confirmPassword}</Label>
               <Input
                 id="confirmPassword"
                 type="password"
@@ -85,7 +87,7 @@ export default function ResetPasswordPage() {
               ) : (
                 <KeyRound className="h-4 w-4" />
               )}
-              Update Password
+              {loading ? dict.auth.updatingPassword : dict.auth.updatePassword}
             </Button>
           </form>
         </CardContent>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   FileText,
   Download,
@@ -12,6 +13,7 @@ import {
   FlaskConical,
   Loader2,
   ClipboardCheck,
+  Heart,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,17 +23,29 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import { AuthPromptDialog } from "@/components/auth/AuthPromptDialog";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/i18n/provider";
+import { translateSubjectName } from "@/i18n/utils";
 import { formatDate } from "@/lib/utils";
 import type { PdfResource, PdfPracticeRecord } from "@/types/database";
 
-export default function PdfLibraryPage() {
+function PdfLibraryContent() {
+  const searchParams = useSearchParams();
+  const initialSubject = searchParams.get("subject");
   const { toast } = useToast();
+  const { dict } = useI18n();
   const [pdfs, setPdfs] = useState<PdfResource[]>([]);
   const [records, setRecords] = useState<PdfPracticeRecord[]>([]);
   const [authenticated, setAuthenticated] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [subjectFilter, setSubjectFilter] = useState<"all" | "physics" | "chemistry">("all");
+  const [subjectFilter, setSubjectFilter] = useState<"all" | "physics" | "chemistry">(
+    initialSubject === "physics" || initialSubject === "chemistry"
+      ? initialSubject
+      : "all"
+  );
+  const [pdfTypeFilter, setPdfTypeFilter] = useState<"all" | "question" | "answer">("all");
+  const [collectionFilter, setCollectionFilter] = useState<"all" | "liked" | "marked">("all");
+  const [likedIds, setLikedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
 
   const [viewingPdf, setViewingPdf] = useState<PdfResource | null>(null);
@@ -57,10 +71,39 @@ export default function PdfLibraryPage() {
     loadLibrary();
   }, [loadLibrary]);
 
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("aim_liked_pdfs");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setLikedIds(parsed.filter((id): id is string => typeof id === "string"));
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const toggleLike = (pdfId: string) => {
+    setLikedIds((prev) => {
+      const next = prev.includes(pdfId)
+        ? prev.filter((id) => id !== pdfId)
+        : [...prev, pdfId];
+      try {
+        window.localStorage.setItem("aim_liked_pdfs", JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const recordByPdfId = new Map<string, PdfPracticeRecord>();
   for (const r of records) {
     recordByPdfId.set(r.pdf_id, r);
   }
+  const likedSet = new Set(likedIds);
 
   // Progressive Unlock check for structured PDF sets
   const isPdfLocked = (pdf: PdfResource): boolean => {
@@ -80,12 +123,19 @@ export default function PdfLibraryPage() {
   const filteredPdfs = pdfs.filter((pdf) => {
     const matchesSubject =
       subjectFilter === "all" || pdf.subject?.slug === subjectFilter;
+    const effectiveType = pdf.pdf_type === "answer" ? "answer" : "question";
+    const matchesType =
+      pdfTypeFilter === "all" || effectiveType === pdfTypeFilter;
+    const matchesCollection =
+      collectionFilter === "all" ||
+      (collectionFilter === "liked" && likedSet.has(pdf.id)) ||
+      (collectionFilter === "marked" && recordByPdfId.has(pdf.id));
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
       pdf.title.toLowerCase().includes(q) ||
       (pdf.description || "").toLowerCase().includes(q);
-    return matchesSubject && matchesSearch;
+    return matchesSubject && matchesType && matchesCollection && matchesSearch;
   });
 
   const handleSubmitMarks = async (e: React.FormEvent) => {
@@ -125,8 +175,8 @@ export default function PdfLibraryPage() {
       }
 
       toast({
-        title: "Marks Recorded!",
-        message: "Your PDF practice score has been saved to your Performance Dashboard.",
+        title: dict.pdfLibrary.recordSaved,
+        message: dict.pdfLibrary.recordSaved,
         type: "success",
       });
       setMarksPdf(null);
@@ -142,12 +192,11 @@ export default function PdfLibraryPage() {
     <div className="container mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-navy-900 tracking-tight">
-            PDF Learning Library
+          <h1 className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+            {dict.pdfLibrary.title}
           </h1>
-          <p className="text-slate-600 mt-1">
-            View or download A/L Physics & Chemistry papers and submit your manual
-            marks to unlock progressive sets.
+          <p className="text-slate-600 dark:text-[#A1AAB8] mt-1">
+            {dict.pdfLibrary.subtitle}
           </p>
         </div>
 
@@ -157,66 +206,150 @@ export default function PdfLibraryPage() {
               key={tab}
               variant={subjectFilter === tab ? "default" : "outline"}
               size="sm"
+              className="min-h-[40px]"
               onClick={() => setSubjectFilter(tab)}
-              className="capitalize"
             >
               {tab === "physics" && <Atom className="h-3.5 w-3.5" />}
               {tab === "chemistry" && <FlaskConical className="h-3.5 w-3.5" />}
-              {tab}
+              {tab === "all"
+                ? dict.pdfLibrary.allSubjects
+                : tab === "physics"
+                ? dict.common.physics
+                : dict.common.chemistry}
             </Button>
           ))}
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-        <Input
-          placeholder="Search PDFs by title or topic..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
+      {/* Search & Quick Filters (Liked / Marked) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            placeholder={`${dict.common.search}...`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["all", "question", "answer"] as const).map((typeTab) => (
+            <Button
+              key={typeTab}
+              type="button"
+              variant={pdfTypeFilter === typeTab ? "default" : "outline"}
+              size="sm"
+              className="min-h-[40px]"
+              onClick={() => setPdfTypeFilter(typeTab)}
+            >
+              {typeTab === "all"
+                ? dict.common.all
+                : typeTab === "question"
+                ? dict.common.questions
+                : dict.common.answers}
+            </Button>
+          ))}
+
+          <Button
+            type="button"
+            variant={collectionFilter === "liked" ? "default" : "outline"}
+            size="sm"
+            className="min-h-[40px]"
+            aria-pressed={collectionFilter === "liked"}
+            onClick={() =>
+              setCollectionFilter((prev) => (prev === "liked" ? "all" : "liked"))
+            }
+          >
+            <Heart
+              className={`h-4 w-4 ${
+                collectionFilter === "liked"
+                  ? "fill-current"
+                  : "text-rose-500"
+              }`}
+            />
+            <span>Liked ({likedIds.length})</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant={collectionFilter === "marked" ? "default" : "outline"}
+            size="sm"
+            className="min-h-[40px]"
+            aria-pressed={collectionFilter === "marked"}
+            onClick={() =>
+              setCollectionFilter((prev) => (prev === "marked" ? "all" : "marked"))
+            }
+          >
+            <CheckCircle2
+              className={`h-4 w-4 ${
+                collectionFilter === "marked"
+                  ? "text-white"
+                  : "text-emerald-600"
+              }`}
+            />
+            <span>Marked ({records.length})</span>
+          </Button>
+        </div>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20 text-slate-500 gap-2">
           <Loader2 className="h-5 w-5 animate-spin" />
-          <span>Loading PDF resources...</span>
+          <span>{dict.common.loading}</span>
         </div>
       ) : filteredPdfs.length === 0 ? (
         <Card className="p-10 text-center max-w-lg mx-auto">
           <FileText className="h-10 w-10 text-slate-400 mx-auto mb-3" />
-          <h3 className="font-semibold text-navy-900">No PDFs Available</h3>
-          <p className="text-sm text-slate-600 mt-1">
-            No published PDF resources match your current filter.
-          </p>
+          <h3 className="font-semibold text-navy-900">{dict.pdfLibrary.noPdfs}</h3>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredPdfs.map((pdf) => {
             const locked = isPdfLocked(pdf);
             const record = recordByPdfId.get(pdf.id);
+            const isLiked = likedSet.has(pdf.id);
 
             return (
               <Card
                 key={pdf.id}
                 className={`flex flex-col justify-between transition-all ${
-                  locked ? "opacity-75 bg-slate-50" : "hover:shadow-md"
+                  locked ? "opacity-75 bg-slate-50 dark:bg-[#11141B]" : "hover:shadow-md"
                 }`}
               >
                 <CardHeader className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <Badge
-                      variant={
-                        pdf.subject?.slug === "physics" ? "physics" : "chemistry"
-                      }
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge
+                        variant={
+                          pdf.subject?.slug === "physics" ? "physics" : "chemistry"
+                        }
+                      >
+                        {translateSubjectName(pdf.subject?.slug || pdf.subject?.name, dict)}
+                      </Badge>
+                      <Badge variant="outline">
+                        {pdf.pdf_type === "answer"
+                          ? dict.common.answers
+                          : dict.common.questions}
+                      </Badge>
+                      {pdf.is_structured_set && pdf.set_order && (
+                        <Badge variant="outline">#{pdf.set_order}</Badge>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleLike(pdf.id)}
+                      aria-pressed={isLiked}
+                      aria-label={isLiked ? `Unlike ${pdf.title}` : `Like ${pdf.title}`}
+                      title={isLiked ? "Remove from liked" : "Like PDF to view later"}
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        isLiked
+                          ? "border-rose-200 bg-rose-50 text-rose-600 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-400"
+                          : "border-slate-200 bg-white text-slate-400 hover:text-rose-500 hover:border-rose-200 dark:border-[#293140] dark:bg-[#1D2330] dark:text-[#A1AAB8] dark:hover:text-rose-400"
+                      }`}
                     >
-                      {pdf.subject?.name}
-                    </Badge>
-                    {pdf.is_structured_set && pdf.set_order && (
-                      <Badge variant="outline">Set #{pdf.set_order}</Badge>
-                    )}
+                      <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+                    </button>
                   </div>
                   <CardTitle className="text-lg leading-snug">{pdf.title}</CardTitle>
                   {pdf.description && (
@@ -228,15 +361,17 @@ export default function PdfLibraryPage() {
 
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span>Uploaded {formatDate(pdf.created_at)}</span>
-                    <span>{pdf.total_questions} Questions</span>
+                    <span>{formatDate(pdf.created_at)}</span>
+                    <span>
+                      {pdf.total_questions} {dict.common.questions}
+                    </span>
                   </div>
 
                   {record && (
                     <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800 flex items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 font-medium">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Marks Recorded
+                        {dict.common.marks}
                       </span>
                       <span className="font-bold">
                         {record.obtained_marks} / {record.total_questions} (
@@ -271,12 +406,12 @@ export default function PdfLibraryPage() {
                           {authenticated ? (
                             <>
                               <Eye className="h-3.5 w-3.5" />
-                              View PDF
+                              {dict.pdfLibrary.openPdf}
                             </>
                           ) : (
                             <>
                               <Lock className="h-3.5 w-3.5" />
-                              Login to View PDF
+                              {dict.nav.login}
                             </>
                           )}
                         </Button>
@@ -317,7 +452,7 @@ export default function PdfLibraryPage() {
                           }}
                         >
                           <ClipboardCheck className="h-3.5 w-3.5" />
-                          Submit Marks ({pdf.total_questions} Qs)
+                          {dict.pdfLibrary.recordMarks} ({pdf.total_questions})
                         </Button>
                       )}
                     </div>
@@ -374,17 +509,18 @@ export default function PdfLibraryPage() {
       <Dialog
         open={Boolean(marksPdf)}
         onClose={() => setMarksPdf(null)}
-        title="Submit PDF Practice Marks"
+        title={dict.pdfLibrary.recordMarks}
         description={marksPdf?.title}
       >
         {marksPdf && (
           <form onSubmit={handleSubmitMarks} className="space-y-4">
-            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-sm text-navy-900">
-              Total Questions: <strong>{marksPdf.total_questions}</strong>
+            <div className="rounded-lg bg-slate-50 border border-slate-200 dark:bg-[#11141B] dark:border-[#293140] p-3 text-sm text-navy-900 dark:text-[#F1F5F9]">
+              {dict.pdfLibrary.totalQuestions}:{" "}
+              <strong>{marksPdf.total_questions}</strong>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="marks">Obtained Marks</Label>
+              <Label htmlFor="marks">{dict.pdfLibrary.obtainedMarks}</Label>
               <Input
                 id="marks"
                 type="number"
@@ -398,10 +534,10 @@ export default function PdfLibraryPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="notes">Self-Review Notes (Optional)</Label>
+              <Label htmlFor="notes">{dict.pdfLibrary.notesOptional}</Label>
               <Input
                 id="notes"
-                placeholder="Topics to revise..."
+                placeholder={dict.pdfLibrary.notesPlaceholder}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
@@ -413,10 +549,12 @@ export default function PdfLibraryPage() {
                 variant="outline"
                 onClick={() => setMarksPdf(null)}
               >
-                Cancel
+                {dict.common.cancel}
               </Button>
               <Button type="submit" disabled={submittingMarks}>
-                {submittingMarks ? "Saving..." : "Submit Marks"}
+                {submittingMarks
+                  ? dict.pdfLibrary.savingRecord
+                  : dict.pdfLibrary.saveRecord}
               </Button>
             </div>
           </form>
@@ -425,10 +563,24 @@ export default function PdfLibraryPage() {
       <AuthPromptDialog
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
-        title="Sign In to Access PDF Library"
-        description="Please log in or create a free student account to view, download, and submit marks for A/L Physics and Chemistry PDFs."
+        title={dict.auth.loginRequiredTitle}
+        description={dict.pdfLibrary.loginToViewPdf}
         redirectPath="/pdf-library"
       />
     </div>
+  );
+}
+
+export default function PdfLibraryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="container mx-auto px-4 sm:px-6 py-20 flex items-center justify-center text-slate-500 gap-2">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+      }
+    >
+      <PdfLibraryContent />
+    </Suspense>
   );
 }

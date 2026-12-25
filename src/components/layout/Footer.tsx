@@ -5,16 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Atom, Mail, Phone, Youtube, MessageCircle } from "lucide-react";
 import type { WebsiteSettings } from "@/types/database";
+import { useI18n } from "@/i18n/provider";
 
 export function Footer({ settings }: { settings: WebsiteSettings }) {
   const pathname = usePathname();
+  const { dict, t } = useI18n();
   if (pathname.startsWith("/admin") || pathname.startsWith("/dashboard")) {
     return null;
   }
 
   return (
-    <footer className="bg-navy-950 text-slate-300 border-t border-navy-800">
-      <div className="container mx-auto px-4 sm:px-6 py-12">
+    <footer className="bg-navy-950 text-slate-300 border-t border-navy-800 pb-[env(safe-area-inset-bottom)]">
+      <div className="container mx-auto px-4 sm:px-6 py-10 sm:py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand */}
           <div className="md:col-span-2 space-y-4">
@@ -22,14 +24,17 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
               <img
                 src="/brand/aim-logo.png"
                 alt="AIM Logo"
+                width={40}
+                height={40}
+                decoding="async"
                 className="h-10 w-10 rounded-full object-contain bg-white p-0.5"
               />
               <div>
                 <span className="block text-base font-bold text-white">
-                  AIM — Achievers In Mathematics
+                  {dict.common.brandFull}
                 </span>
                 <span className="block text-[11px] uppercase tracking-wider text-navy-300">
-                  Sri Lankan GCE A/L Physics & Chemistry
+                  {dict.footer.alSubjectsSubtitle}
                 </span>
               </div>
             </Link>
@@ -37,7 +42,7 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
               {settings.site_description}
             </p>
             <p className="text-xs italic text-amber-300/90 font-medium">
-              &ldquo;Work only for your success, not to bring others down.&rdquo;
+              &ldquo;{dict.common.motto}&rdquo;
             </p>
             <div className="pt-1">
               <a
@@ -47,7 +52,7 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
                 className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span>Join WhatsApp Community</span>
+                <span>{dict.footer.joinWhatsappCommunity}</span>
               </a>
             </div>
           </div>
@@ -55,22 +60,17 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
           {/* Quick Links */}
           <div>
             <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
-              Platform
+              {dict.footer.platform}
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/about" className="hover:text-white transition-colors">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/practice" className="hover:text-white transition-colors">
-                  Daily MCQ
+                  {dict.nav.about}
                 </Link>
               </li>
               <li>
                 <Link href="/pdf-library" className="hover:text-white transition-colors">
-                  PDF Library
+                  {dict.nav.pdfLibrary}
                 </Link>
               </li>
               <li>
@@ -79,7 +79,7 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
                   className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
                 >
                   <Youtube className="h-4 w-4 text-red-400" />
-                  <span>YouTube</span>
+                  <span>{dict.nav.youtube}</span>
                 </Link>
               </li>
             </ul>
@@ -88,22 +88,22 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
           {/* Support & Legal */}
           <div>
             <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
-              Support & Legal
+              {dict.footer.supportLegal}
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact
+                  {dict.footer.contactUs}
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-white transition-colors">
-                  Privacy Policy
+                  {dict.nav.privacy}
                 </Link>
               </li>
               <li>
                 <Link href="/terms" className="hover:text-white transition-colors">
-                  Terms and Conditions
+                  {dict.nav.terms}
                 </Link>
               </li>
               <li className="pt-2 flex items-center gap-2 text-xs text-slate-400">
@@ -119,10 +119,8 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
         </div>
 
         <div className="mt-10 pt-6 border-t border-navy-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <p>
-            © {new Date().getFullYear()} AIM — Achievers In Mathematics. Built for Sri Lankan GCE A/L Students.
-          </p>
-          <p>GCE Advanced Level • Physics & Chemistry</p>
+          <p>{t("footer.copyright", { year: new Date().getFullYear() })}</p>
+          <p>{dict.common.alScience}</p>
         </div>
       </div>
     </footer>

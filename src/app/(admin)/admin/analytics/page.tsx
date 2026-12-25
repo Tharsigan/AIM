@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BarChart3, Loader2 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
+import dynamic from "next/dynamic";
+import { BarChart3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartSkeleton, DashboardSkeleton } from "@/components/ui/skeleton";
+import { useI18n } from "@/i18n/provider";
+
+const AdminAnalyticsChart = dynamic(
+  () =>
+    import("@/components/admin/AdminAnalyticsChart").then(
+      (m) => m.AdminAnalyticsChart
+    ),
+  { ssr: false, loading: () => <ChartSkeleton /> }
+);
 
 interface OverviewStats {
   totalStudents: number;
@@ -24,6 +26,7 @@ interface OverviewStats {
 }
 
 export default function AdminAnalyticsPage() {
+  const { dict } = useI18n();
   const [data, setData] = useState<OverviewStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -35,69 +38,65 @@ export default function AdminAnalyticsPage() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24 text-slate-500 gap-2">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading analytics...</span>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   const contentChart = [
-    { name: "Physics PDFs", count: data?.physicsPdfs ?? 0 },
-    { name: "Chemistry PDFs", count: data?.chemistryPdfs ?? 0 },
-    { name: "Approved MCQs", count: data?.approvedMcqs ?? 0 },
-    { name: "Published Quizzes", count: data?.publishedChallenges ?? 0 },
+    { name: dict.admin.physicsPdfs, count: data?.physicsPdfs ?? 0 },
+    { name: dict.admin.chemistryPdfs, count: data?.chemistryPdfs ?? 0 },
+    { name: dict.admin.approvedMcqs, count: data?.approvedMcqs ?? 0 },
+    { name: dict.admin.publishedChallenges, count: data?.publishedChallenges ?? 0 },
   ];
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-bold text-navy-900 tracking-tight">
-          Platform Analytics
+        <h1 className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+          {dict.admin.analyticsTitle}
         </h1>
-        <p className="text-slate-600 mt-1">
-          Content pipeline, MCQ approval rate, and challenge coverage.
+        <p className="text-slate-600 dark:text-[#A1AAB8] mt-1">
+          {dict.admin.analyticsSubtitle}
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <Card className="p-6">
-          <p className="text-xs text-slate-500 uppercase font-semibold">
-            MCQ Approval Rate
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] uppercase font-semibold">
+            {dict.admin.mcqApprovalRate}
           </p>
-          <p className="text-3xl font-bold text-navy-900 mt-2">
+          <p className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] mt-2">
             {data && data.totalMcqs > 0
               ? `${Math.round((data.approvedMcqs / data.totalMcqs) * 100)}%`
               : "0%"}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {data?.approvedMcqs ?? 0} of {data?.totalMcqs ?? 0} extracted MCQs approved
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] mt-1">
+            {data?.approvedMcqs ?? 0} / {data?.totalMcqs ?? 0} MCQ
           </p>
         </Card>
 
         <Card className="p-6">
-          <p className="text-xs text-slate-500 uppercase font-semibold">
-            Total PDF Library
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] uppercase font-semibold">
+            {dict.admin.totalPdfLibrary}
           </p>
-          <p className="text-3xl font-bold text-navy-900 mt-2">
+          <p className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] mt-2">
             {(data?.physicsPdfs ?? 0) + (data?.chemistryPdfs ?? 0)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {data?.physicsPdfs ?? 0} Physics • {data?.chemistryPdfs ?? 0} Chemistry
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] mt-1">
+            {data?.physicsPdfs ?? 0} {dict.common.physics} • {data?.chemistryPdfs ?? 0}{" "}
+            {dict.common.chemistry}
           </p>
         </Card>
 
         <Card className="p-6">
-          <p className="text-xs text-slate-500 uppercase font-semibold">
-            Active & Scheduled Challenges
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] uppercase font-semibold">
+            {dict.admin.activeScheduledChallenges}
           </p>
-          <p className="text-3xl font-bold text-navy-900 mt-2">
+          <p className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] mt-2">
             {(data?.publishedChallenges ?? 0) + (data?.upcomingChallenges ?? 0)}
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {data?.publishedChallenges ?? 0} live • {data?.upcomingChallenges ?? 0}{" "}
-            upcoming
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] mt-1">
+            {data?.publishedChallenges ?? 0} {dict.admin.statusPublished} •{" "}
+            {data?.upcomingChallenges ?? 0} {dict.admin.statusScheduled}
           </p>
         </Card>
       </div>
@@ -106,21 +105,11 @@ export default function AdminAnalyticsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <BarChart3 className="h-5 w-5" />
-            Resource Distribution
+            {dict.admin.resourceDistribution}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={contentChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} />
-                <YAxis tick={{ fontSize: 12, fill: "#64748b" }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#0B1F3A" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <AdminAnalyticsChart data={contentChart} />
         </CardContent>
       </Card>
     </div>

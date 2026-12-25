@@ -24,18 +24,56 @@
     --radius: 0.75rem;
   }
 
+  .dark {
+    color-scheme: dark;
+    --background: 223 24% 6%;
+    --foreground: 210 40% 96%;
+    --card: 222 22% 12%;
+    --card-foreground: 210 40% 96%;
+    --primary: 214 70% 60%;
+    --primary-foreground: 223 24% 6%;
+    --secondary: 220 24% 15%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 222 23% 9%;
+    --muted-foreground: 216 14% 68%;
+    --accent: 220 24% 15%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 219 22% 21%;
+    --input: 220 26% 9%;
+    --ring: 214 70% 60%;
+  }
+
   * {
     @apply border-border;
   }
 
+  html,
   body {
-    @apply bg-background text-foreground antialiased min-h-screen selection:bg-navy-900 selection:text-white;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased min-h-screen selection:bg-navy-900 selection:text-white dark:selection:bg-navy-400 dark:selection:text-navy-950;
+  }
+
+  html[lang="ta"] body {
+    line-height: 1.7;
   }
 }
 
 .subtle-grid {
   background-image: radial-gradient(circle at 1px 1px, rgba(11, 31, 58, 0.06) 1px, transparent 0);
   background-size: 24px 24px;
+}
+
+.dark .subtle-grid {
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0);
+}
+
+.dark .katex {
+  color: #F1F5F9;
 }
 
 @keyframes fadeIn {
@@ -51,4 +89,85 @@
 
 .animate-fade-in {
   animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================
+   AIM UI POLISH
+========================================= */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button,
+  summary {
+    touch-action: manipulation;
+  }
+
+  a {
+    transition:
+      color 0.15s,
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  :focus-visible {
+    outline: 2px solid #3570BD;
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Prevent automatic zoom on iPhones */
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Page transitions */
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.page-in {
+  animation: pageIn 0.2s ease-out;
 }

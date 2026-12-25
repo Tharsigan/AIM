@@ -21,23 +21,30 @@ export async function GET() {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
+    const subsByStudent = new Map<string, { count: number; totalScore: number }>();
+    for (const s of submissions || []) {
+      const entry = subsByStudent.get(s.student_id) || { count: 0, totalScore: 0 };
+      entry.count += 1;
+      entry.totalScore += Number(s.score_percentage);
+      subsByStudent.set(s.student_id, entry);
+    }
+
+    const pdfsByStudent = new Map<string, number>();
+    for (const p of pdfRecords || []) {
+      pdfsByStudent.set(p.student_id, (pdfsByStudent.get(p.student_id) || 0) + 1);
+    }
+
     const enriched = (students || []).map((st) => {
-      const subs = (submissions || []).filter((s) => s.student_id === st.id);
-      const pdfs = (pdfRecords || []).filter((p) => p.student_id === st.id);
+      const subStats = subsByStudent.get(st.id);
       const avgScore =
-        subs.length > 0
-          ? Number(
-              (
-                subs.reduce((a, s) => a + Number(s.score_percentage), 0) /
-                subs.length
-              ).toFixed(1)
-            )
+        subStats && subStats.count > 0
+          ? Number((subStats.totalScore / subStats.count).toFixed(1))
           : 0;
 
       return {
         ...st,
-        quizzes_completed: subs.length,
-        pdf_papers_completed: pdfs.length,
+        quizzes_completed: subStats?.count || 0,
+        pdf_papers_completed: pdfsByStudent.get(st.id) || 0,
         average_score: avgScore,
       };
     });

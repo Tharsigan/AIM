@@ -53,11 +53,23 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    const { data: profile } = await supabase
+    let { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("role, status, admin_approval_status")
       .eq("id", user.id)
       .maybeSingle();
+
+    // Fallback if migration 002 (admin_approval_status) has not been applied yet
+    if (profileError) {
+      const fallback = await supabase
+        .from("profiles")
+        .select("role, status")
+        .eq("id", user.id)
+        .maybeSingle();
+      profile = fallback.data
+        ? { ...fallback.data, admin_approval_status: "approved" }
+        : null;
+    }
 
     if (
       !profile ||

@@ -14,31 +14,31 @@ const STUDENT_NAV: NavItem[] = [
   {
     href: "/dashboard",
     label: "Overview",
+    labelKey: "nav.overview",
     icon: <LayoutDashboard className="h-4 w-4" />,
-  },
-  {
-    href: "/dashboard/practice",
-    label: "Daily MCQ",
-    icon: <CalendarCheck className="h-4 w-4" />,
   },
   {
     href: "/dashboard/pdf-library",
     label: "PDF Library",
+    labelKey: "nav.pdfLibrary",
     icon: <FileText className="h-4 w-4" />,
   },
   {
     href: "/dashboard/youtube",
     label: "YouTube",
+    labelKey: "nav.youtube",
     icon: <Youtube className="h-4 w-4" />,
   },
   {
     href: "/dashboard/performance",
     label: "Performance",
+    labelKey: "nav.performance",
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
     href: "/dashboard/profile",
     label: "Profile",
+    labelKey: "nav.profile",
     icon: <UserCircle className="h-4 w-4" />,
   },
 ];

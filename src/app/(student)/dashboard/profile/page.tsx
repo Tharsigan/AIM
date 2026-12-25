@@ -8,9 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
+import { useI18n } from "@/i18n/provider";
 
 export default function StudentProfilePage() {
   const { toast } = useToast();
+  const { dict } = useI18n();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -51,12 +55,12 @@ export default function StudentProfilePage() {
         .eq("id", userId);
 
       if (error) {
-        toast({ title: "Update Failed", message: error.message, type: "error" });
+        toast({ title: dict.common.error, message: error.message, type: "error" });
         return;
       }
       toast({
-        title: "Profile Updated",
-        message: "Your student profile has been saved.",
+        title: dict.common.success,
+        message: dict.studentDashboard.profileSaved,
         type: "success",
       });
     } finally {
@@ -68,7 +72,7 @@ export default function StudentProfilePage() {
     return (
       <div className="flex items-center justify-center py-24 text-slate-500 gap-2">
         <Loader2 className="h-5 w-5 animate-spin" />
-        <span>Loading profile...</span>
+        <span>{dict.common.loading}</span>
       </div>
     );
   }
@@ -76,18 +80,18 @@ export default function StudentProfilePage() {
   return (
     <div className="max-w-2xl space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-navy-900 tracking-tight">
-          Student Profile
+        <h1 className="text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+          {dict.studentDashboard.profileTitle}
         </h1>
-        <p className="text-slate-600 mt-1">
-          Manage your personal details and GCE A/L examination year.
+        <p className="text-slate-600 dark:text-[#A1AAB8] mt-1">
+          {dict.studentDashboard.profileSubtitle}
         </p>
       </div>
 
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-100 text-navy-900">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-navy-100 text-navy-900 dark:bg-[#1D2330] dark:text-[#F1F5F9]">
               <UserCircle className="h-7 w-7" />
             </div>
             <div>
@@ -99,12 +103,12 @@ export default function StudentProfilePage() {
         <CardContent>
           <form onSubmit={handleSave} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email Address</Label>
-              <Input id="email" value={email} disabled className="bg-slate-50" />
+              <Label htmlFor="email">{dict.studentDashboard.email}</Label>
+              <Input id="email" value={email} disabled className="bg-slate-50 dark:bg-[#11151D]" />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="fullName">Full Name</Label>
+              <Label htmlFor="fullName">{dict.studentDashboard.fullName}</Label>
               <Input
                 id="fullName"
                 value={fullName}
@@ -120,11 +124,10 @@ export default function StudentProfilePage() {
                   id="school"
                   value={school}
                   onChange={(e) => setSchool(e.target.value)}
-                  placeholder="Your school name"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="examYear">A/L Exam Year</Label>
+                <Label htmlFor="examYear">GCE A/L Year</Label>
                 <Input
                   id="examYear"
                   type="number"
@@ -136,13 +139,27 @@ export default function StudentProfilePage() {
               </div>
             </div>
 
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 dark:border-[#293140] dark:bg-[#11141B] px-4 py-3">
+              <Label className="text-sm font-medium text-navy-900 dark:text-[#F1F5F9]">
+                {dict.studentDashboard.preferredLanguage}
+              </Label>
+              <LanguageSwitcher />
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 dark:border-[#293140] dark:bg-[#11141B] px-4 py-3">
+              <Label className="text-sm font-medium text-navy-900 dark:text-[#F1F5F9]">
+                {dict.nav.themeLabel}
+              </Label>
+              <ThemeSwitcher showLabels />
+            </div>
+
             <Button type="submit" disabled={saving}>
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              Save Changes
+              {saving ? dict.common.saving : dict.studentDashboard.saveProfile}
             </Button>
           </form>
         </CardContent>

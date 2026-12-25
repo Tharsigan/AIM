@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { createAdminClient, requireAdmin } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -52,6 +53,7 @@ export async function PATCH(req: Request) {
         .select()
         .single();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      revalidateTag("website-settings");
       return NextResponse.json({ settings: data });
     } else {
       const { data, error } = await admin
@@ -60,6 +62,7 @@ export async function PATCH(req: Request) {
         .select()
         .single();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      revalidateTag("website-settings");
       return NextResponse.json({ settings: data });
     }
   } catch (err) {

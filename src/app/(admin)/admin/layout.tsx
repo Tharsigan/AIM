@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   BarChart3,
   Settings,
+  ClipboardList,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
 import { getAuthenticatedProfile, isSupabaseServerConfigured } from "@/lib/supabase/server";
@@ -29,6 +30,12 @@ const ADMIN_NAV: NavItem[] = [
     label: "Student Management",
     labelKey: "admin.navStudents",
     icon: <Users className="h-4 w-4" />,
+  },
+  {
+    href: "/admin/practice-requests",
+    label: "Request Access",
+    labelKey: "admin.navPracticeRequests",
+    icon: <ClipboardList className="h-4 w-4" />,
   },
   {
     href: "/admin/admins",

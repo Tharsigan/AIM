@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WeekdayInactivityWarning } from "@/components/student/WeekdayInactivityWarning";
+import { PendingAccessRequestPopup } from "@/components/student/PendingAccessRequestPopup";
 import { ChartSkeleton, DashboardSkeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/i18n/provider";
 import { translateSubjectName } from "@/i18n/utils";
@@ -55,6 +56,10 @@ interface DashboardData {
   profile: {
     full_name: string;
     email: string;
+  };
+  streaks?: {
+    current: number;
+    best: number;
   };
   activitySummary: {
     daysWorked: number;
@@ -193,6 +198,7 @@ export default function StudentOverviewPage() {
   return (
     <div className="space-y-8">
       <WeekdayInactivityWarning />
+      <PendingAccessRequestPopup />
       {/* Welcome Banner */}
       <div className="rounded-2xl bg-navy-900 text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -217,9 +223,9 @@ export default function StudentOverviewPage() {
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {dict.studentDashboard.refreshBtn}
           </Button>
-          <Link href="/dashboard/pdf-library">
+          <Link href="/dashboard/daily-mcqs">
             <Button className="bg-white text-navy-950 hover:bg-slate-100">
-              {dict.nav.pdfLibrary}
+              {dict.studentDashboard.goToPractice}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
@@ -388,9 +394,9 @@ export default function StudentOverviewPage() {
                 {data.pdfStats.pdfAverageScore}%
               </p>
             </div>
-            <Link href="/dashboard/pdf-library">
+            <Link href="/dashboard/daily-mcqs">
               <Button variant="outline" size="sm">
-                {dict.nav.pdfLibrary}
+                {dict.nav.dailyMcq}
               </Button>
             </Link>
           </div>
@@ -486,9 +492,9 @@ export default function StudentOverviewPage() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>{dict.studentDashboard.recentPdfHistoryTitle}</CardTitle>
-          <Link href="/dashboard/pdf-library">
+          <Link href="/dashboard/daily-mcqs">
             <Button variant="ghost" size="sm">
-              {dict.nav.pdfLibrary}
+              {dict.nav.dailyMcq}
             </Button>
           </Link>
         </CardHeader>

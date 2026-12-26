@@ -378,6 +378,7 @@ export const ta: TranslationDictionary = {
     navChallenges: "தினசரி சவால்கள்",
     navScheduler: "திட்டமிடுபவர்",
     navStudents: "மாணவர்கள்",
+    navPracticeRequests: "அணுகல் கோரிக்கை",
     navAdmins: "நிர்வாகிகள்",
     navAnalytics: "பகுப்பாய்வு",
     navSettings: "இணையதள அமைப்புகள்",

@@ -19,7 +19,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { VideoGrid } from "@/components/youtube/VideoGrid";
-import { WeekdayInactivityWarning } from "@/components/student/WeekdayInactivityWarning";
 import { useI18n } from "@/i18n/provider";
 import type { YouTubeVideo } from "@/types/database";
 
@@ -37,7 +36,6 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
 
   return (
     <div className="flex flex-col">
-      <WeekdayInactivityWarning />
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-navy-950 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(53,112,189,0.28),_transparent_55%)]" />
@@ -61,7 +59,7 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
             </p>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
-              <Link href="/pdf-library" className="w-full sm:w-auto">
+              <Link href="/dashboard/daily-mcqs" className="w-full sm:w-auto">
                 <Button
                   size="lg"
                   className="w-full sm:w-auto min-h-[48px] bg-white text-navy-950 hover:bg-slate-100 font-semibold shadow-sm"
@@ -112,7 +110,7 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 max-w-4xl mx-auto">
             {/* A/L Physics Pathway Card */}
             <Link
-              href="/pdf-library?subject=physics"
+              href="/dashboard/daily-mcqs"
               className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700"
             >
               <Card className="h-full flex flex-col justify-between rounded-2xl border-slate-200 group-hover:border-navy-400 dark:border-[#293140] dark:group-hover:border-navy-500 group-hover:shadow-md group-active:scale-[0.99] transition-all">
@@ -147,7 +145,7 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
 
             {/* A/L Chemistry Pathway Card */}
             <Link
-              href="/pdf-library?subject=chemistry"
+              href="/dashboard/daily-mcqs"
               className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700"
             >
               <Card className="h-full flex flex-col justify-between rounded-2xl border-slate-200 group-hover:border-navy-400 dark:border-[#293140] dark:group-hover:border-navy-500 group-hover:shadow-md group-active:scale-[0.99] transition-all">

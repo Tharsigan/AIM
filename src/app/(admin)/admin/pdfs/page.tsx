@@ -247,7 +247,9 @@ export default function AdminPdfsPage() {
       }
       toast({
         title: "Google Drive Sync Complete",
-        message: `Synced ${data.syncedCount} new PDF(s) for approval (${data.skippedCount} already synced).`,
+        message:
+          data.message ||
+          `Synced ${data.syncedCount || 0} new, repaired ${data.repairedCount || 0} unit mapping(s), skipped ${data.skippedCount || 0}.`,
         type: "success",
       });
       if (data.errors?.length > 0) {
@@ -778,7 +780,7 @@ export default function AdminPdfsPage() {
       >
         {previewPdf && (
           <iframe
-            src={previewPdf.public_url}
+            src={`/api/pdfs/${previewPdf.id}/file`}
             title={previewPdf.title}
             className="w-full h-[70vh] rounded-xl border border-slate-200"
           />

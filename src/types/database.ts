@@ -76,6 +76,10 @@ export interface PdfResource {
   approved_question_count?: number;
   total_extracted_count?: number;
   submission_count?: number;
+  /** Authenticated stream URL — only set when student is allowed to open this PDF */
+  file_url?: string | null;
+  is_locked?: boolean;
+  lock_reason?: string | null;
 }
 
 export interface QuestionOption {
@@ -133,7 +137,9 @@ export interface StudentSubmission {
   id: string;
   student_id: string;
   challenge_id: string | null;
-  submission_type: "daily_challenge" | "practice";
+  pdf_id?: string | null;
+  attempt_date?: string | null;
+  submission_type: "daily_challenge" | "practice" | "daily_pdf";
   subject_id: string;
   unit_id: string | null;
   total_questions: number;
@@ -146,6 +152,33 @@ export interface StudentSubmission {
   subject?: Subject;
   unit?: Unit | null;
   challenge?: DailyChallenge | null;
+}
+
+export interface StudentSubjectProgression {
+  id: string;
+  student_id: string;
+  subject_id: string;
+  starting_unit_id: string;
+  current_unit_id: string | null;
+  last_completed_pdf_id: string | null;
+  last_attempt_date: string | null;
+  current_streak: number;
+  best_streak: number;
+  onboarded_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdditionalPracticeRequest {
+  id: string;
+  student_id: string;
+  subject_id: string;
+  unit_id: string;
+  status: "pending" | "approved" | "rejected";
+  requested_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  admin_note: string | null;
 }
 
 export interface StudentAnswer {
@@ -166,6 +199,10 @@ export interface PdfPracticeRecord {
   obtained_marks: number;
   percentage: number;
   notes: string | null;
+  attempt_date?: string | null;
+  answers_unlock_at?: string | null;
+  is_daily_progression?: boolean;
+  is_additional_practice?: boolean;
   submitted_at: string;
   created_at: string;
   updated_at: string;

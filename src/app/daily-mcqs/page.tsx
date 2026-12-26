@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
-export default function DailyMcqsRedirectPage() {
-  redirect("/pdf-library");
+/** Public alias — Daily Papers live in the student dashboard. */
+export default function DailyMcqsPublicPage() {
+  redirect("/dashboard/daily-mcqs");
 }

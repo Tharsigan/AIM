@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
+import { ClearDataSection } from "@/components/student/ClearDataSection";
 import { useI18n } from "@/i18n/provider";
 
 export default function StudentProfilePage() {
@@ -164,6 +165,8 @@ export default function StudentProfilePage() {
           </form>
         </CardContent>
       </Card>
+
+      {email ? <ClearDataSection email={email} /> : null}
     </div>
   );
 }

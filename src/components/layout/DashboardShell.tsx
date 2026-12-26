@@ -1,14 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Atom, LogOut, Menu, X, ExternalLink, MessageCircle } from "lucide-react";
+import { LogOut, Menu, X, ExternalLink, MessageCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
+import { SidebarStreak } from "@/components/student/SidebarStreak";
 import { useI18n, type TranslationKey } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
+
+function MobileStreakCount() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    fetch("/api/student/dashboard", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.streaks?.current != null) setN(Number(j.streaks.current) || 0);
+      })
+      .catch(() => {});
+  }, []);
+  return <span className="tabular-nums">{n}</span>;
+}
 
 export interface NavItem {
   href: string;
@@ -23,6 +37,7 @@ interface DashboardShellProps {
   subtitleKey?: TranslationKey;
   navItems: NavItem[];
   whatsappUrl?: string;
+  showStreak?: boolean;
   children: React.ReactNode;
 }
 
@@ -34,6 +49,7 @@ interface SidebarContentProps {
   pathname: string;
   onClose: () => void;
   onLogout: () => void;
+  showStreak?: boolean;
 }
 
 const SidebarContent = React.memo(function SidebarContent({
@@ -44,6 +60,7 @@ const SidebarContent = React.memo(function SidebarContent({
   pathname,
   onClose,
   onLogout,
+  showStreak = false,
 }: SidebarContentProps) {
   const { dict, t } = useI18n();
 
@@ -74,6 +91,8 @@ const SidebarContent = React.memo(function SidebarContent({
           <X className="h-5 w-5" />
         </button>
       </div>
+
+      {showStreak ? <SidebarStreak /> : null}
 
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
@@ -150,6 +169,7 @@ export function DashboardShell({
   subtitleKey,
   navItems,
   whatsappUrl,
+  showStreak = false,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -179,6 +199,7 @@ export function DashboardShell({
           pathname={pathname}
           onClose={handleClose}
           onLogout={handleLogout}
+          showStreak={showStreak}
         />
       </aside>
 
@@ -198,6 +219,7 @@ export function DashboardShell({
               pathname={pathname}
               onClose={handleClose}
               onLogout={handleLogout}
+              showStreak={showStreak}
             />
           </div>
         </div>
@@ -218,6 +240,12 @@ export function DashboardShell({
             {title}
           </span>
           <div className="flex items-center gap-1.5 shrink-0">
+            {showStreak ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-1 text-xs font-bold text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
+                <span aria-hidden>🔥</span>
+                <MobileStreakCount />
+              </span>
+            ) : null}
             <ThemeSwitcher compactOnMobile />
             <LanguageSwitcher />
           </div>

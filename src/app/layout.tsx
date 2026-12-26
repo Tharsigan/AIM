@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Tamil } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -8,17 +8,20 @@ import { LanguageProvider } from "@/i18n/provider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { getWebsiteSettings } from "@/lib/settings";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "../../public/fonts/Inter-Variable.ttf",
+  weight: "100 900",
   variable: "--font-inter",
   display: "swap",
+  fallback: ["system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
 });
 
-const notoSansTamil = Noto_Sans_Tamil({
-  subsets: ["tamil"],
-  weight: ["400", "500", "600", "700"],
+const notoSansTamil = localFont({
+  src: "../../public/fonts/NotoSansTamil-Variable.ttf",
+  weight: "100 900",
   variable: "--font-noto-tamil",
   display: "swap",
+  fallback: ["system-ui", "-apple-system", "sans-serif"],
 });
 
 export const viewport: Viewport = {

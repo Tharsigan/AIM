@@ -29,7 +29,7 @@ export function Navbar({ whatsappUrl }: { whatsappUrl: string }) {
 
   const publicNav = [
     { href: "/", label: dict.nav.home },
-    { href: "/pdf-library", label: dict.nav.pdfLibrary },
+    { href: "/dashboard/daily-mcqs", label: dict.nav.dailyMcq },
     { href: "/youtube", label: dict.nav.youtube },
     { href: "/about", label: dict.nav.about },
   ];

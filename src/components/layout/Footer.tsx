@@ -69,8 +69,11 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
                 </Link>
               </li>
               <li>
-                <Link href="/pdf-library" className="hover:text-white transition-colors">
-                  {dict.nav.pdfLibrary}
+                <Link
+                  href="/dashboard/daily-mcqs"
+                  className="hover:text-white transition-colors"
+                >
+                  {dict.nav.dailyMcq}
                 </Link>
               </li>
               <li>

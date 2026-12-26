@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function PracticeRedirectPage() {
-  redirect("/pdf-library");
+export default function PracticePage() {
+  redirect("/dashboard/daily-mcqs");
 }

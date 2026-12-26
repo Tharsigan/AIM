@@ -65,9 +65,9 @@ export default function AboutPage() {
       </div>
 
       <div>
-        <Link href="/pdf-library">
+        <Link href="/dashboard/daily-mcqs">
           <Button size="lg">
-            {dict.nav.pdfLibrary}
+            {dict.nav.dailyMcq}
             <ArrowRight className="h-4 w-4" />
           </Button>
         </Link>

@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { createClient, getAuthenticatedProfile } from "@/lib/supabase/server";
-import { getSLDateString } from "@/lib/sl-time";
+import {
+  createAdminClient,
+  createClient,
+  getAuthenticatedProfile,
+} from "@/lib/supabase/server";
+import { calculateWorkingDayStreak, getSLDateString } from "@/lib/sl-time";
+import { calculateBestWorkingDayStreak } from "@/lib/daily-progression";
 
 export const dynamic = "force-dynamic";
 
@@ -181,15 +186,53 @@ export async function GET() {
       ? Number(((totalPdfCorrect / totalPdfQuestions) * 100).toFixed(1))
       : 0;
 
-  // Unique days worked across interactive quizzes + PDF practice
+  // Unique days worked in Asia/Colombo (not UTC slice)
   const activeDates = new Set<string>();
   for (const s of allSubs) {
-    if (s.submitted_at) activeDates.add(s.submitted_at.slice(0, 10));
+    if (s.attempt_date) activeDates.add(s.attempt_date);
+    else if (s.submitted_at) {
+      activeDates.add(getSLDateString(new Date(s.submitted_at)));
+    }
   }
   for (const r of pdfList) {
-    if (r.submitted_at) activeDates.add(r.submitted_at.slice(0, 10));
+    if (r.submitted_at) {
+      activeDates.add(getSLDateString(new Date(r.submitted_at)));
+    }
   }
   const daysWorked = activeDates.size;
+
+  // Working-day streaks from daily_pdf submissions (overall + per subject)
+  const dailyPdfDates = allSubs
+    .filter((s) => s.submission_type === "daily_pdf")
+    .map((s) => s.attempt_date || getSLDateString(new Date(s.submitted_at)))
+    .filter(Boolean) as string[];
+
+  let storedStreaks: {
+    subject_id: string;
+    current_streak: number;
+    best_streak: number;
+  }[] = [];
+  try {
+    const admin = createAdminClient();
+    const { data: progs } = await admin
+      .from("student_subject_progression")
+      .select("subject_id, current_streak, best_streak")
+      .eq("student_id", session.userId);
+    storedStreaks = (progs || []) as typeof storedStreaks;
+  } catch {
+    storedStreaks = [];
+  }
+
+  const computedCurrent = calculateWorkingDayStreak(dailyPdfDates);
+  const computedBest = Math.max(
+    calculateBestWorkingDayStreak(dailyPdfDates),
+    ...storedStreaks.map((s) => Number(s.best_streak) || 0),
+    computedCurrent
+  );
+  const overallCurrent = Math.max(
+    computedCurrent,
+    ...storedStreaks.map((s) => Number(s.current_streak) || 0)
+  );
 
   const overallAvailableQuestions = totalAvailableInteractive + totalPdfQuestions;
   const overallAttemptedQuestions = totalAnsweredInteractive + totalPdfQuestions;
@@ -205,8 +248,16 @@ export async function GET() {
       ? Number(((overallCorrectAnswers / overallAvailableQuestions) * 100).toFixed(1))
       : 0;
 
+  const recentDates = Array.from(activeDates).sort().reverse().slice(0, 14);
+
   return NextResponse.json({
     profile: session.profile,
+    streaks: {
+      current: overallCurrent,
+      best: computedBest,
+      bySubject: storedStreaks,
+      recentDates,
+    },
     activitySummary: {
       daysWorked,
       totalQuestionsOverall: overallAvailableQuestions,

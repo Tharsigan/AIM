@@ -2,7 +2,6 @@ import React from "react";
 import {
   LayoutDashboard,
   CalendarCheck,
-  FileText,
   Youtube,
   BarChart3,
   UserCircle,
@@ -18,10 +17,10 @@ const STUDENT_NAV: NavItem[] = [
     icon: <LayoutDashboard className="h-4 w-4" />,
   },
   {
-    href: "/dashboard/pdf-library",
-    label: "PDF Library",
-    labelKey: "nav.pdfLibrary",
-    icon: <FileText className="h-4 w-4" />,
+    href: "/dashboard/daily-mcqs",
+    label: "Daily Papers",
+    labelKey: "nav.dailyMcq",
+    icon: <CalendarCheck className="h-4 w-4" />,
   },
   {
     href: "/dashboard/youtube",
@@ -56,6 +55,7 @@ export default async function StudentDashboardLayout({
       subtitle="Achievers In Mathematics"
       navItems={STUDENT_NAV}
       whatsappUrl={settings.whatsapp_community_url}
+      showStreak
     >
       {children}
     </DashboardShell>

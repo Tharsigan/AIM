@@ -59,6 +59,7 @@
   }
 
   html[lang="ta"] body {
+    font-family: var(--font-noto-tamil), var(--font-inter), system-ui, -apple-system, sans-serif;
     line-height: 1.7;
   }
 }

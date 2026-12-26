@@ -1,3 +1,6 @@
-import PdfLibraryPage from "@/app/pdf-library/page";
+import { redirect } from "next/navigation";
 
-export default PdfLibraryPage;
+/** PDF Library removed from the student dashboard. */
+export default function DashboardPdfLibraryRedirect() {
+  redirect("/dashboard/daily-mcqs");
+}

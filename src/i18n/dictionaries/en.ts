@@ -376,6 +376,7 @@ export const en = {
     navChallenges: "Daily Challenges",
     navScheduler: "Scheduler",
     navStudents: "Students",
+    navPracticeRequests: "Request Access",
     navAdmins: "Admins",
     navAnalytics: "Analytics",
     navSettings: "Website Settings",

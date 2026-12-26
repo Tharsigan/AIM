@@ -1,5 +1,1038 @@
-import { redirect } from "next/navigation";
+"use client";
 
-export default function DashboardDailyMcqsRedirectPage() {
-  redirect("/dashboard/pdf-library");
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  Atom,
+  FlaskConical,
+  Lock,
+  Unlock,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  AlertCircle,
+  Clock,
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { AuthPromptDialog } from "@/components/auth/AuthPromptDialog";
+import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/i18n/provider";
+import { formatDateTime } from "@/lib/utils";
+import {
+  PdfCardGrid,
+  PdfDocumentCard,
+} from "@/components/student/PdfDocumentCard";
+
+type Availability =
+  | "available"
+  | "completed"
+  | "locked"
+  | "pending_onboarding"
+  | "awaiting_next_day";
+
+interface Paper {
+  id: string;
+  global_order: number;
+  title: string;
+  description: string | null;
+  unit_id: string | null;
+  unit?: { id: string; unit_number: number; title: string } | null;
+  set_order: number | null;
+  total_questions: number;
+  file_url: string | null;
+  availability_status: Availability;
+  lock_reason: string | null;
+  is_next: boolean;
+  answer_status: "locked" | "unlocked" | "preparing" | "none";
+  answer_unlock_at: string | null;
+  answer: {
+    id: string;
+    title: string;
+    file_url: string | null;
+  } | null;
+  submission: {
+    id: string;
+    attempt_date: string;
+    submitted_at: string;
+    answers_unlock_at: string;
+    obtained_marks: number | null;
+    percentage: number | null;
+    unlocked: boolean;
+  } | null;
+  practice_access: boolean;
+}
+
+interface UnitGroup {
+  id: string;
+  unit_number: number;
+  title: string;
+  papers: Paper[];
+  completed_count: number;
+  total_count: number;
+  content_available?: boolean;
+  access_state?:
+    | "no_content"
+    | "accessible"
+    | "request_access"
+    | "pending"
+    | "approved";
+  is_authorized?: boolean;
+  has_practice_access: boolean;
+  can_request_practice: boolean;
+  practice_request: {
+    id: string;
+    status: string;
+    reason?: string | null;
+    requested_at?: string;
+  } | null;
+}
+
+interface DailyPayload {
+  configured: boolean;
+  authenticated: boolean;
+  needs_onboarding: boolean;
+  is_working_day: boolean;
+  weekend_optional?: boolean;
+  sl_display_date: string;
+  next_paper_at: string | null;
+  attempted_today: boolean;
+  today_by_subject?: Record<
+    string,
+    { attempted: boolean; subject_id: string; slug: string; name: string }
+  >;
+  day_activity_complete?: boolean;
+  streaks: { current: number; best: number };
+  subject: { id: string; name: string; slug: string };
+  subjects: { id: string; name: string; slug: string }[];
+  units: { id: string; unit_number: number; title: string; subject_id: string }[];
+  units_with_content?: {
+    id: string;
+    unit_number: number;
+    title: string;
+    subject_id: string;
+  }[];
+  unit_groups: UnitGroup[];
+  completed_papers: Paper[];
+  next_paper: Paper | null;
+  content_note?: string;
+  progression: {
+    starting_unit_id: string;
+    current_streak: number;
+    best_streak: number;
+    starting_unit?: { unit_number: number; title: string } | null;
+  } | null;
+}
+
+type MainTab = "questions" | "answers" | "completed";
+
+export default function DailyPapersPage() {
+  const { dict } = useI18n();
+  const { toast } = useToast();
+  const [subject, setSubject] = useState<"physics" | "chemistry">("physics");
+  const [data, setData] = useState<DailyPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [mainTab, setMainTab] = useState<MainTab>("questions");
+  const [expandedUnits, setExpandedUnits] = useState<Set<string>>(new Set());
+  const [authOpen, setAuthOpen] = useState(false);
+  const [viewingUrl, setViewingUrl] = useState<string | null>(null);
+  const [viewingTitle, setViewingTitle] = useState("");
+  const [marksPaper, setMarksPaper] = useState<Paper | null>(null);
+  const [marks, setMarks] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [onboardingUnitId, setOnboardingUnitId] = useState("");
+  const [savingOnboard, setSavingOnboard] = useState(false);
+  const [requestUnit, setRequestUnit] = useState<UnitGroup | null>(null);
+  const [requestReason, setRequestReason] = useState("");
+  const [requestingUnitId, setRequestingUnitId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/daily-papers?subject=${subject}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      setData(json);
+      if (json.unit_groups?.length) {
+        const next = json.next_paper as Paper | null;
+        const open = new Set<string>();
+        if (next?.unit_id) open.add(next.unit_id);
+        else if (json.unit_groups[0]) open.add(json.unit_groups[0].id);
+        setExpandedUnits(open);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [subject]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const toggleUnit = (id: string) => {
+    setExpandedUnits((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleOnboard = async () => {
+    if (!data?.subject || !onboardingUnitId) return;
+    setSavingOnboard(true);
+    try {
+      const res = await fetch("/api/daily-papers/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectId: data.subject.id,
+          unitId: onboardingUnitId,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast({ title: "Error", message: json.error || "Failed", type: "error" });
+        return;
+      }
+      toast({
+        title: "Starting unit saved",
+        message: json.message || "Progression initialized.",
+        type: "success",
+      });
+      await load();
+    } finally {
+      setSavingOnboard(false);
+    }
+  };
+
+  const handleSubmitMarks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!marksPaper) return;
+    const value = Number.parseInt(String(marks).trim(), 10);
+    if (!Number.isFinite(value) || value < 1 || value > 10) {
+      toast({
+        title: "Invalid marks",
+        message: "Enter an integer from 1 to 10.",
+        type: "error",
+      });
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/daily-papers/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pdfId: marksPaper.id, obtainedMarks: value }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast({
+          title: "Submission error",
+          message: json.error || "Could not save score.",
+          type: "error",
+        });
+        return;
+      }
+      toast({
+        title: "Score submitted",
+        message: json.message || "Saved.",
+        type: "success",
+      });
+      setMarksPaper(null);
+      setMarks("");
+      await load();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const requestPractice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requestUnit || !data?.subject) return;
+    const reason = requestReason.trim();
+    if (reason.length < 10) {
+      toast({
+        title: "Reason required",
+        message: "Please explain why you need access (at least 10 characters).",
+        type: "error",
+      });
+      return;
+    }
+    setRequestingUnitId(requestUnit.id);
+    try {
+      const res = await fetch("/api/daily-papers/practice-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unitId: requestUnit.id, reason }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast({ title: "Request failed", message: json.error, type: "error" });
+        return;
+      }
+      toast({
+        title: "Request submitted",
+        message: json.message || "Status: Pending. An admin will review it.",
+        type: "success",
+      });
+      setRequestUnit(null);
+      setRequestReason("");
+      await load();
+    } finally {
+      setRequestingUnitId(null);
+    }
+  };
+
+  const openPdf = (url: string | null, title: string) => {
+    if (!data?.authenticated) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!url) {
+      toast({
+        title: "Unavailable",
+        message: "This PDF is locked or not ready.",
+        type: "error",
+      });
+      return;
+    }
+    setViewingTitle(title);
+    setViewingUrl(url);
+  };
+
+  const statusBadge = (status: Availability) => {
+    if (status === "available")
+      return <Badge className="bg-emerald-600 text-white">Available</Badge>;
+    if (status === "completed")
+      return <Badge className="bg-navy-900 text-white">Completed</Badge>;
+    if (status === "awaiting_next_day")
+      return <Badge variant="outline">Opens tomorrow</Badge>;
+    return (
+      <Badge variant="outline" className="gap-1">
+        <Lock className="h-3 w-3" /> Locked
+      </Badge>
+    );
+  };
+
+  const completedQuestions = data?.completed_papers || [];
+  const dailyAnswers = completedQuestions.filter(
+    (p) => p.answer_status !== "none"
+  );
+  const unlockedAnswers = dailyAnswers.filter(
+    (p) => p.answer_status === "unlocked" && p.answer?.file_url
+  );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20 text-slate-500 gap-2">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>{dict.practice.loadingPractice}</span>
+      </div>
+    );
+  }
+
+  if (!data?.configured) {
+    return (
+      <Card className="p-8 text-center max-w-lg mx-auto">
+        <AlertCircle className="h-8 w-8 text-amber-500 mx-auto mb-2" />
+        <p className="font-semibold">Database not configured</p>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-10">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-navy-500 font-semibold">
+            Daily Questions
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
+            {data.subject.name} — Daily Papers
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-[#A1AAB8] mt-1">
+            One Physics + one Chemistry paper each day (Asia/Colombo), tracked
+            separately. Weekends are optional. Answers unlock at 8:00 AM the
+            next calendar day.
+          </p>
+          <p className="text-xs text-slate-500 mt-1">{data.sl_display_date}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(["physics", "chemistry"] as const).map((slug) => {
+            const done = data.today_by_subject?.[slug]?.attempted;
+            return (
+              <Button
+                key={slug}
+                size="sm"
+                variant={subject === slug ? "default" : "outline"}
+                onClick={() => setSubject(slug)}
+              >
+                {slug === "physics" ? (
+                  <Atom className="h-3.5 w-3.5" />
+                ) : (
+                  <FlaskConical className="h-3.5 w-3.5" />
+                )}
+                {slug === "physics"
+                  ? dict.common.physics
+                  : dict.common.chemistry}
+                {done ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ) : null}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Dual-subject daily completion */}
+      {data.authenticated && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-[#293140] dark:bg-[#171B24]">
+          <span className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
+            Today:
+          </span>
+          <Badge
+            variant="outline"
+            className={
+              data.today_by_subject?.physics?.attempted
+                ? "border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                : ""
+            }
+          >
+            Physics{" "}
+            {data.today_by_subject?.physics?.attempted ? "done" : "pending"}
+          </Badge>
+          <Badge
+            variant="outline"
+            className={
+              data.today_by_subject?.chemistry?.attempted
+                ? "border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                : ""
+            }
+          >
+            Chemistry{" "}
+            {data.today_by_subject?.chemistry?.attempted ? "done" : "pending"}
+          </Badge>
+          {data.day_activity_complete ? (
+            <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+              Day complete
+            </span>
+          ) : (
+            <span className="text-slate-500">
+              Finish both subjects to complete today’s activity
+            </span>
+          )}
+        </div>
+      )}
+
+      {!data.authenticated && (
+        <Card className="p-4 border-amber-200 bg-amber-50 dark:bg-[#1D2330]">
+          <p className="text-sm text-amber-900 dark:text-amber-200">
+            Sign in as a student to start Daily Papers, submit scores, and unlock
+            answers.
+          </p>
+          <Button size="sm" className="mt-2" onClick={() => setAuthOpen(true)}>
+            Sign in
+          </Button>
+        </Card>
+      )}
+
+      {/* Onboarding — only units with Drive-synced content */}
+      {data.authenticated && data.needs_onboarding && (
+        <Card className="p-5 border-navy-200">
+          <CardHeader className="p-0 pb-3">
+            <CardTitle className="text-lg">Choose your starting unit</CardTitle>
+            <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
+              Begin from any {data.subject.name} unit that has study materials
+              uploaded. Earlier units stay accessible; forward units need admin
+              approval. This choice cannot be changed later.
+            </p>
+          </CardHeader>
+          <CardContent className="p-0 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(data.units_with_content || data.units || []).map((u) => (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setOnboardingUnitId(u.id)}
+                  className={`text-left rounded-xl border px-3 py-2.5 transition-colors ${
+                    onboardingUnitId === u.id
+                      ? "border-navy-900 bg-navy-50 dark:bg-[#1D2330]"
+                      : "border-slate-200 hover:border-navy-300 dark:border-[#293140]"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-navy-900 dark:text-[#F1F5F9]">
+                    Unit {String(u.unit_number).padStart(2, "0")}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-[#A1AAB8]">
+                    {u.title}
+                  </p>
+                </button>
+              ))}
+            </div>
+            {(data.units_with_content || []).length === 0 && (
+              <p className="text-sm text-amber-700 dark:text-amber-300">
+                No units with uploaded content yet. Check back after Google Drive
+                sync.
+              </p>
+            )}
+            <Button
+              disabled={
+                !onboardingUnitId ||
+                savingOnboard ||
+                (data.units_with_content || []).length === 0
+              }
+              onClick={handleOnboard}
+            >
+              {savingOnboard ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : null}
+              Start from selected unit
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {data.progression && (
+        <p className="text-xs text-slate-500">
+          Starting unit: Unit{" "}
+          {data.progression.starting_unit?.unit_number ?? "—"} —{" "}
+          {data.progression.starting_unit?.title ?? "saved"}
+          {data.weekend_optional &&
+            " · Weekend (optional — does not count toward missed days)"}
+          {data.attempted_today && " · Today’s paper submitted"}
+        </p>
+      )}
+
+      {/* Tabs: Daily Questions | Daily Answers | Completed Papers */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-[#293140] pb-2">
+        {(
+          [
+            ["questions", "Daily Questions", null as number | null],
+            [
+              "answers",
+              "Daily Answers",
+              unlockedAnswers.length > 0 ? unlockedAnswers.length : null,
+            ],
+            [
+              "completed",
+              "Completed Papers",
+              completedQuestions.length > 0 ? completedQuestions.length : null,
+            ],
+          ] as const
+        ).map(([key, label, count]) => (
+          <Button
+            key={key}
+            size="sm"
+            variant={mainTab === key ? "default" : "ghost"}
+            onClick={() => setMainTab(key)}
+          >
+            {label}
+            {count != null ? ` (${count})` : ""}
+          </Button>
+        ))}
+      </div>
+
+      {/* QUESTIONS — unit accordion */}
+      {mainTab === "questions" && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] rounded-lg border border-slate-200 dark:border-[#293140] bg-slate-50 dark:bg-[#11141B] px-3 py-2">
+            {data.content_note ||
+              "Study materials for some units have not been uploaded yet. Available units will automatically appear here once the required materials are uploaded and synchronized from Google Drive."}
+          </p>
+          {(data.unit_groups || []).map((group) => {
+              const noContent =
+                group.access_state === "no_content" ||
+                group.content_available === false;
+              const open = expandedUnits.has(group.id) && !noContent;
+              const reqStatus = group.practice_request?.status;
+              return (
+                <Card
+                  key={group.id}
+                  className={`overflow-hidden ${
+                    noContent ? "opacity-60" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={noContent}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left ${
+                      noContent
+                        ? "cursor-not-allowed"
+                        : "hover:bg-slate-50 dark:hover:bg-[#1D2330]"
+                    }`}
+                    onClick={() => {
+                      if (!noContent) toggleUnit(group.id);
+                    }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {noContent ? (
+                        <Lock className="h-4 w-4 shrink-0 text-slate-400" />
+                      ) : open ? (
+                        <ChevronDown className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
+                          UNIT {String(group.unit_number).padStart(2, "0")} —{" "}
+                          {group.title}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {noContent
+                            ? "Content Not Available Yet"
+                            : `${group.completed_count}/${group.total_count} completed`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                      {noContent && (
+                        <Badge variant="outline" className="text-[10px]">
+                          Not uploaded
+                        </Badge>
+                      )}
+                      {!noContent && group.is_authorized && (
+                        <Badge className="bg-navy-900 text-white text-[10px]">
+                          Accessible
+                        </Badge>
+                      )}
+                      {!noContent && group.has_practice_access && (
+                        <Badge className="bg-emerald-600 text-white text-[10px]">
+                          Approved
+                        </Badge>
+                      )}
+                      {!noContent && group.access_state === "pending" && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-400 text-amber-700 dark:text-amber-300"
+                        >
+                          Pending
+                        </Badge>
+                      )}
+                      {!noContent &&
+                        reqStatus === "rejected" &&
+                        group.access_state === "request_access" && (
+                          <Badge
+                            variant="outline"
+                            className="border-red-300 text-red-700 dark:text-red-300"
+                          >
+                            Rejected
+                          </Badge>
+                        )}
+                      {!noContent && group.can_request_practice && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRequestUnit(group);
+                            setRequestReason("");
+                          }}
+                        >
+                          Request Access
+                        </Button>
+                      )}
+                    </div>
+                  </button>
+
+                  {open && (
+                    <div className="border-t border-slate-100 dark:border-[#293140] p-3 sm:p-4">
+                      <PdfCardGrid>
+                        {group.papers.map((paper) => {
+                          const canView =
+                            paper.availability_status === "available" ||
+                            paper.availability_status === "completed" ||
+                            paper.practice_access;
+                          const locked =
+                            !canView &&
+                            paper.availability_status !== "available";
+                          return (
+                            <PdfDocumentCard
+                              key={paper.id}
+                              title={
+                                paper.title ||
+                                `Question ${String(
+                                  paper.set_order || paper.global_order
+                                ).padStart(2, "0")}`
+                              }
+                              subjectLabel={data.subject.name}
+                              subjectSlug={data.subject.slug}
+                              unitLabel={`Unit ${String(
+                                group.unit_number
+                              ).padStart(2, "0")}`}
+                              yearLabel={
+                                paper.set_order
+                                  ? `#${String(paper.set_order).padStart(2, "0")}`
+                                  : null
+                              }
+                              statusSlot={
+                                <>
+                                  {statusBadge(paper.availability_status)}
+                                  {paper.is_next && (
+                                    <Badge className="bg-blue-600 text-white text-[10px]">
+                                      Next
+                                    </Badge>
+                                  )}
+                                </>
+                              }
+                              locked={locked}
+                              lockReason={paper.lock_reason}
+                              accent={
+                                paper.availability_status === "completed"
+                                  ? "completed"
+                                  : "question"
+                              }
+                              primaryLabel="View"
+                              onPrimary={
+                                canView
+                                  ? () =>
+                                      openPdf(
+                                        paper.file_url ||
+                                          `/api/pdfs/${paper.id}/file`,
+                                        paper.title
+                                      )
+                                  : undefined
+                              }
+                              primaryDisabled={!canView}
+                              secondaryLabel={
+                                paper.availability_status === "available"
+                                  ? "Submit"
+                                  : undefined
+                              }
+                              onSecondary={
+                                paper.availability_status === "available"
+                                  ? () => {
+                                      if (!data.authenticated) {
+                                        setAuthOpen(true);
+                                        return;
+                                      }
+                                      setMarksPaper(paper);
+                                      setMarks("");
+                                    }
+                                  : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </PdfCardGrid>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+
+          {(data.unit_groups || []).every((g) => g.total_count === 0) && (
+            <Card className="p-8 text-center text-slate-500">
+              No published question papers for this subject yet.
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* DAILY ANSWERS — unlocked + locked answer list */}
+      {mainTab === "answers" && (
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
+            Answer PDFs for papers you submitted. They unlock at 8:00 AM
+            (Asia/Colombo) the day after submission.
+          </p>
+          {dailyAnswers.length === 0 ? (
+            <Card className="p-8 text-center text-slate-500">
+              No answers yet. Submit a Daily Paper first — answers appear here
+              after unlock.
+            </Card>
+          ) : (
+            <PdfCardGrid>
+              {dailyAnswers.map((paper) => {
+                const answerUnlocked =
+                  paper.answer_status === "unlocked" &&
+                  Boolean(paper.answer?.file_url);
+                return (
+                  <PdfDocumentCard
+                    key={paper.id}
+                    title={
+                      paper.answer?.title || `Answer — ${paper.title}`
+                    }
+                    subjectLabel={data.subject.name}
+                    subjectSlug={data.subject.slug}
+                    unitLabel={
+                      paper.unit
+                        ? `Unit ${String(paper.unit.unit_number).padStart(2, "0")}`
+                        : null
+                    }
+                    subtitle={`For: ${paper.title}`}
+                    accent="answer"
+                    locked={!answerUnlocked}
+                    lockReason={
+                      paper.answer_status === "locked"
+                        ? `Unlocks ${
+                            paper.answer_unlock_at
+                              ? formatDateTime(paper.answer_unlock_at)
+                              : "at 8:00 AM next day"
+                          }`
+                        : paper.answer_status === "preparing"
+                          ? "Answer is being prepared."
+                          : null
+                    }
+                    statusSlot={
+                      answerUnlocked ? (
+                        <Badge className="bg-emerald-600 text-white text-[10px] gap-1">
+                          <Unlock className="h-3 w-3" /> Unlocked
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] gap-1">
+                          <Clock className="h-3 w-3" /> Locked
+                        </Badge>
+                      )
+                    }
+                    primaryLabel={answerUnlocked ? "View" : "Locked"}
+                    onPrimary={
+                      answerUnlocked
+                        ? () =>
+                            openPdf(
+                              paper.answer!.file_url,
+                              paper.answer!.title ||
+                                `Answer — ${paper.title}`
+                            )
+                        : undefined
+                    }
+                    primaryDisabled={!answerUnlocked}
+                  />
+                );
+              })}
+            </PdfCardGrid>
+          )}
+        </div>
+      )}
+
+      {/* COMPLETED PAPERS — Questions + Answers buttons per submission */}
+      {mainTab === "completed" && (
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
+            All papers you have submitted. Open the question PDF anytime; open
+            the answer PDF after it unlocks at 8:00 AM the next day.
+          </p>
+          {completedQuestions.length === 0 ? (
+            <Card className="p-8 text-center text-slate-500">
+              No completed papers yet. Submit a Daily Paper to see it here.
+            </Card>
+          ) : (
+            <PdfCardGrid>
+              {completedQuestions.map((paper) => {
+                const answerUnlocked =
+                  paper.answer_status === "unlocked" &&
+                  Boolean(paper.answer?.file_url);
+                return (
+                  <PdfDocumentCard
+                    key={paper.id}
+                    title={paper.title}
+                    subjectLabel={data.subject.name}
+                    subjectSlug={data.subject.slug}
+                    unitLabel={
+                      paper.unit
+                        ? `Unit ${String(paper.unit.unit_number).padStart(2, "0")}`
+                        : null
+                    }
+                    subtitle={
+                      paper.submission
+                        ? `Submitted ${formatDateTime(
+                            paper.submission.submitted_at
+                          )}${
+                            paper.submission.obtained_marks != null
+                              ? ` · ${paper.submission.obtained_marks}/10`
+                              : ""
+                          }`
+                        : null
+                    }
+                    accent="completed"
+                    statusSlot={
+                      answerUnlocked ? (
+                        <Badge className="bg-emerald-600 text-white text-[10px]">
+                          Answers ready
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">
+                          Answers locked
+                        </Badge>
+                      )
+                    }
+                    primaryLabel="Questions"
+                    onPrimary={() =>
+                      openPdf(
+                        paper.file_url || `/api/pdfs/${paper.id}/file`,
+                        paper.title
+                      )
+                    }
+                    secondaryLabel="Answers"
+                    onSecondary={() => {
+                      if (!answerUnlocked) return;
+                      openPdf(
+                        paper.answer!.file_url,
+                        paper.answer!.title || `Answer — ${paper.title}`
+                      );
+                    }}
+                    secondaryDisabled={!answerUnlocked}
+                  />
+                );
+              })}
+            </PdfCardGrid>
+          )}
+        </div>
+      )}
+
+      {/* Marks dialog */}
+      <Dialog
+        open={Boolean(marksPaper)}
+        onClose={() => setMarksPaper(null)}
+        title="Your Score"
+        description={marksPaper?.title}
+      >
+        {marksPaper && (
+          <form onSubmit={handleSubmitMarks} className="space-y-4">
+            <div className="rounded-xl bg-slate-50 dark:bg-[#11141B] border border-slate-200 dark:border-[#293140] p-4 text-center">
+              <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">
+                Your Score
+              </p>
+              <div className="flex items-center justify-center gap-2 text-3xl font-bold text-navy-900 dark:text-[#F1F5F9]">
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  step={1}
+                  inputMode="numeric"
+                  className="w-20 text-center text-2xl font-bold h-12"
+                  value={marks}
+                  onChange={(e) => setMarks(e.target.value)}
+                  required
+                />
+                <span className="text-slate-400">/</span>
+                <span>10</span>
+              </div>
+              <p className="text-xs text-slate-500 mt-2">
+                Enter an integer from 1 to 10. This score cannot be changed later.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMarksPaper(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
+                Submit
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      {/* PDF viewer */}
+      <Dialog
+        open={Boolean(viewingUrl)}
+        onClose={() => setViewingUrl(null)}
+        title={viewingTitle}
+        maxWidth="max-w-5xl"
+      >
+        {viewingUrl && (
+          <iframe
+            src={viewingUrl}
+            title={viewingTitle}
+            className="w-full h-[65vh] sm:h-[75vh] rounded-xl border border-slate-200 bg-slate-100"
+          />
+        )}
+      </Dialog>
+
+      {/* Request Access form */}
+      <Dialog
+        open={Boolean(requestUnit)}
+        onClose={() => {
+          setRequestUnit(null);
+          setRequestReason("");
+        }}
+        title="Request Access"
+        description="Ask an admin for permission to start this forward unit."
+      >
+        {requestUnit && data && (
+          <form onSubmit={requestPractice} className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-[#293140] dark:bg-[#11141B] space-y-1">
+              <p>
+                <span className="text-slate-500">Subject:</span>{" "}
+                <strong>{data.subject.name}</strong>
+              </p>
+              <p>
+                <span className="text-slate-500">Unit:</span>{" "}
+                <strong>
+                  Unit {String(requestUnit.unit_number).padStart(2, "0")} —{" "}
+                  {requestUnit.title}
+                </strong>
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="access-reason">
+                Why do you need access to this unit?
+              </Label>
+              <Textarea
+                id="access-reason"
+                value={requestReason}
+                onChange={(e) => setRequestReason(e.target.value)}
+                placeholder="Explain briefly why you need additional practice access…"
+                required
+                minLength={10}
+                maxLength={1000}
+                rows={4}
+              />
+              <p className="text-[11px] text-slate-500">
+                {requestReason.trim().length}/1000 · minimum 10 characters
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRequestUnit(null);
+                  setRequestReason("");
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  requestingUnitId === requestUnit.id ||
+                  requestReason.trim().length < 10
+                }
+              >
+                {requestingUnitId === requestUnit.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
+                Submit request
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      <AuthPromptDialog
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        title={dict.auth.loginRequiredTitle}
+        description={dict.auth.loginRequiredDesc}
+        redirectPath="/dashboard/daily-mcqs"
+      />
+    </div>
+  );
 }

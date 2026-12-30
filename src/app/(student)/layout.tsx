@@ -4,10 +4,12 @@ import {
   CalendarCheck,
   Youtube,
   BarChart3,
+  ScrollText,
   UserCircle,
 } from "lucide-react";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
 import { getWebsiteSettings } from "@/lib/settings";
+import { getAuthenticatedProfile } from "@/lib/supabase/server";
 
 const STUDENT_NAV: NavItem[] = [
   {
@@ -35,6 +37,12 @@ const STUDENT_NAV: NavItem[] = [
     icon: <BarChart3 className="h-4 w-4" />,
   },
   {
+    href: "/rules",
+    label: "Rules & Regulations",
+    labelKey: "nav.rules",
+    icon: <ScrollText className="h-4 w-4" />,
+  },
+  {
     href: "/dashboard/profile",
     label: "Profile",
     labelKey: "nav.profile",
@@ -42,13 +50,18 @@ const STUDENT_NAV: NavItem[] = [
   },
 ];
 
-export default async function StudentDashboardLayout({
+export default async function StudentLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const settings = await getWebsiteSettings();
+  const session = await getAuthenticatedProfile();
 
+  if (session?.profile.role !== "student") {
+    return children;
+  }
+
+  const settings = await getWebsiteSettings();
   return (
     <DashboardShell
       title="AIM"

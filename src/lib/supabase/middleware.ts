@@ -1,5 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  CURRENT_RULES_VERSION,
+  isRulesAcknowledgmentProtectedPath,
+  needsRulesAcknowledgment,
+} from "@/lib/rules-acknowledgment";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -41,6 +46,73 @@ export async function updateSession(request: NextRequest) {
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("redirect", pathname);
       return NextResponse.redirect(loginUrl);
+    }
+  }
+
+  if (user && isRulesAcknowledgmentProtectedPath(pathname)) {
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const isApiRequest = pathname.startsWith("/api/");
+    if (profileError || !profile) {
+      if (isApiRequest) {
+        return NextResponse.json(
+          { error: "Unable to verify student access" },
+          { status: 503 }
+        );
+      }
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("error", "profile_unavailable");
+      return NextResponse.redirect(loginUrl);
+    }
+
+    if (profile.role === "student") {
+      const { data: acknowledgment, error: acknowledgmentError } = await supabase
+        .from("student_rules_acknowledgments")
+        .select("rules_version")
+        .eq("student_id", user.id)
+        .eq("rules_version", CURRENT_RULES_VERSION)
+        .maybeSingle();
+
+      if (acknowledgmentError) {
+        if (isApiRequest) {
+          return NextResponse.json(
+            { error: "Unable to verify rules acknowledgment" },
+            { status: 503 }
+          );
+        }
+        const rulesUrl = request.nextUrl.clone();
+        rulesUrl.pathname = "/rules";
+        rulesUrl.searchParams.set(
+          "returnTo",
+          `${pathname}${request.nextUrl.search}`
+        );
+        rulesUrl.searchParams.set("acknowledgmentError", "unavailable");
+        return NextResponse.redirect(rulesUrl);
+      }
+
+      if (needsRulesAcknowledgment(acknowledgment?.rules_version ?? null)) {
+        if (isApiRequest) {
+          return NextResponse.json(
+            {
+              error: "Current Rules & Regulations acknowledgment required",
+              code: "RULES_ACKNOWLEDGMENT_REQUIRED",
+            },
+            { status: 403 }
+          );
+        }
+        const rulesUrl = request.nextUrl.clone();
+        rulesUrl.pathname = "/rules";
+        rulesUrl.searchParams.set(
+          "returnTo",
+          `${pathname}${request.nextUrl.search}`
+        );
+        return NextResponse.redirect(rulesUrl);
+      }
     }
   }
 

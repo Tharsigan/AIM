@@ -83,6 +83,7 @@ export const ta: TranslationDictionary = {
     adminPanel: "நிர்வாகப் பலகை",
     overview: "மேலோட்டம்",
     performance: "செயல்திறன்",
+    rules: "விதிமுறைகள்",
     profile: "சுயவிவரம்",
     login: "உள்நுழைக",
     register: "பதிவு செய்க",

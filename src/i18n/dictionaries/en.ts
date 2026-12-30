@@ -81,6 +81,7 @@ export const en = {
     adminPanel: "Admin Panel",
     overview: "Overview",
     performance: "Performance",
+    rules: "Rules & Regulations",
     profile: "Profile",
     login: "Login",
     register: "Register",

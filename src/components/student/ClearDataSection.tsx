@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+import { invalidateStudentDashboardCache } from "@/lib/student-dashboard-client";
 import { CLEAR_DATA_SCOPES } from "@/lib/clear-data-scopes";
+import { useI18n } from "@/i18n/provider";
 
 type Step =
   | "idle"
@@ -20,6 +22,7 @@ type Step =
 
 export function ClearDataSection({ email }: { email: string }) {
   const { toast } = useToast();
+  const { dict, t, locale } = useI18n();
   const [step, setStep] = useState<Step>("idle");
   const [busy, setBusy] = useState(false);
   const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -47,8 +50,8 @@ export function ClearDataSection({ email }: { email: string }) {
       const json = await res.json();
       if (!res.ok) {
         toast({
-          title: "Could not send code",
-          message: json.error || "Try again later.",
+          title: dict.studentDashboard.clearDataSendFailed,
+          message: json.error || dict.common.networkError,
           type: "error",
         });
         return;
@@ -58,20 +61,16 @@ export function ClearDataSection({ email }: { email: string }) {
       setOtp("");
       setStep("otp");
       toast({
-        title:
-          json.delivery === "logged"
-            ? "Development code generated"
-            : "Verification code sent",
-        message:
-          json.delivery === "logged"
-            ? "Email delivery is not configured locally. Check the development server log for the code."
-            : `Check ${json.emailHint || "your email"} for a 6-digit code.`,
+        title: dict.studentDashboard.clearDataCodeSent,
+        message: t("studentDashboard.clearDataCodeSentDesc", {
+          email: json.emailHint || email,
+        }),
         type: "success",
       });
     } catch {
       toast({
-        title: "Could not send code",
-        message: "The request failed. Check your connection and try again.",
+        title: dict.studentDashboard.clearDataSendFailed,
+        message: dict.common.networkError,
         type: "error",
       });
     } finally {
@@ -92,8 +91,8 @@ export function ClearDataSection({ email }: { email: string }) {
       const json = await res.json();
       if (!res.ok) {
         toast({
-          title: "Verification failed",
-          message: json.error || "Incorrect code.",
+          title: dict.studentDashboard.clearDataVerifyFailed,
+          message: json.error || dict.studentDashboard.clearDataVerifyFailed,
           type: "error",
         });
         return;
@@ -102,8 +101,8 @@ export function ClearDataSection({ email }: { email: string }) {
       setStep("final");
     } catch {
       toast({
-        title: "Verification failed",
-        message: "The request failed. Check your connection and try again.",
+        title: dict.studentDashboard.clearDataVerifyFailed,
+        message: dict.common.networkError,
         type: "error",
       });
     } finally {
@@ -128,22 +127,23 @@ export function ClearDataSection({ email }: { email: string }) {
       const json = await res.json();
       if (!res.ok) {
         toast({
-          title: "Clear failed",
-          message: json.error || "Could not clear data.",
+          title: dict.studentDashboard.clearDataFailedTitle,
+          message: json.error || dict.studentDashboard.clearDataFailedTitle,
           type: "error",
         });
         return;
       }
+      invalidateStudentDashboardCache();
       setStep("done");
       toast({
-        title: "Data cleared",
-        message: json.message || "Your learning history was removed.",
+        title: dict.studentDashboard.clearDataSuccessTitle,
+        message: dict.studentDashboard.clearDataSuccessDesc,
         type: "success",
       });
     } catch {
       toast({
-        title: "Clear failed",
-        message: "The request failed. Check your connection and try again.",
+        title: dict.studentDashboard.clearDataFailedTitle,
+        message: dict.common.networkError,
         type: "error",
       });
     } finally {
@@ -160,11 +160,11 @@ export function ClearDataSection({ email }: { email: string }) {
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <CardTitle className="text-lg">Clear Data</CardTitle>
+              <CardTitle className="text-lg">
+                {dict.studentDashboard.clearDataTitle}
+              </CardTitle>
               <CardDescription>
-                Permanently remove your personal learning history. Your account
-                stays active. Shared PDFs, Drive files, and subjects are not
-                deleted.
+                {dict.studentDashboard.clearDataDesc}
               </CardDescription>
             </div>
           </div>
@@ -184,7 +184,7 @@ export function ClearDataSection({ email }: { email: string }) {
             onClick={() => setStep("confirm1")}
           >
             <Trash2 className="h-4 w-4" />
-            Clear Data
+            {dict.studentDashboard.clearDataTitle}
           </Button>
         </CardContent>
       </Card>
@@ -192,24 +192,24 @@ export function ClearDataSection({ email }: { email: string }) {
       <Dialog
         open={step === "confirm1"}
         onClose={reset}
-        title="Clear learning data?"
-        description="This action is permanent and cannot be undone."
+        title={dict.studentDashboard.clearDataTitle}
+        description={dict.studentDashboard.clearDataDesc}
       >
         <div className="space-y-4">
           <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <p>
-              Scores, daily paper history, streaks, practice records, and
-              progress statistics for <strong>{email}</strong> will be deleted.
-              Your login account will remain.
+              {locale === "ta"
+                ? `${email} கணக்கிற்கான மதிப்பெண்கள், தினசரி வினாத்தாள் வரலாறு, தொடர் நாட்கள் மற்றும் முன்னேற்றப் புள்ளிவிவரங்கள் நீக்கப்படும். உங்கள் உள்நுழைவுக் கணக்கு தொடர்ந்திருக்கும்.`
+                : `Scores, daily paper history, streaks, practice records, and progress statistics for ${email} will be deleted. Your login account will remain.`}
             </p>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={reset}>
-              Cancel
+              {dict.common.cancel}
             </Button>
             <Button type="button" onClick={() => setStep("confirm2")}>
-              Continue
+              {dict.common.next}
             </Button>
           </div>
         </div>
@@ -218,16 +218,18 @@ export function ClearDataSection({ email }: { email: string }) {
       <Dialog
         open={step === "confirm2"}
         onClose={reset}
-        title="Confirm again"
-        description="We will email a one-time verification code before clearing anything."
+        title={dict.studentDashboard.clearDataRequestBtn}
+        description={dict.studentDashboard.clearDataDesc}
       >
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={reset}>
-            Cancel
+            {dict.common.cancel}
           </Button>
           <Button type="button" disabled={busy} onClick={requestOtp}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Send OTP to email
+            {busy
+              ? dict.studentDashboard.clearDataSendingCode
+              : dict.studentDashboard.clearDataRequestBtn}
           </Button>
         </div>
       </Dialog>
@@ -235,12 +237,16 @@ export function ClearDataSection({ email }: { email: string }) {
       <Dialog
         open={step === "otp"}
         onClose={reset}
-        title="Enter verification code"
-        description={`Code sent to ${emailHint || email}. Expires in 10 minutes.`}
+        title={dict.studentDashboard.clearDataOtpLabel}
+        description={t("studentDashboard.clearDataCodeSentDesc", {
+          email: emailHint || email,
+        })}
       >
         <form onSubmit={verifyOtp} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="clear-otp">6-digit code</Label>
+            <Label htmlFor="clear-otp">
+              {dict.studentDashboard.clearDataOtpLabel}
+            </Label>
             <Input
               id="clear-otp"
               inputMode="numeric"
@@ -262,15 +268,17 @@ export function ClearDataSection({ email }: { email: string }) {
               onClick={requestOtp}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Resend code
+              {dict.studentDashboard.clearDataRequestBtn}
             </Button>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={reset}>
-                Cancel
+                {dict.common.cancel}
               </Button>
               <Button type="submit" disabled={busy || otp.length !== 6}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Verify
+                {busy
+                  ? dict.studentDashboard.clearDataVerifying
+                  : dict.studentDashboard.clearDataVerifyBtn}
               </Button>
             </div>
           </div>
@@ -280,12 +288,18 @@ export function ClearDataSection({ email }: { email: string }) {
       <Dialog
         open={step === "final"}
         onClose={reset}
-        title="Final confirmation"
-        description='Type CLEAR to permanently delete your personal learning data.'
+        title={dict.studentDashboard.clearDataConfirmBtn}
+        description={
+          locale === "ta"
+            ? "உங்கள் தனிப்பட்ட கற்றல் தரவை நிரந்தரமாக நீக்க CLEAR எனத் தட்டச்சு செய்யவும்."
+            : "Type CLEAR to permanently delete your personal learning data."
+        }
       >
         <form onSubmit={confirmClear} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="clear-phrase">Confirmation</Label>
+            <Label htmlFor="clear-phrase">
+              {locale === "ta" ? "உறுதிப்படுத்தல்" : "Confirmation"}
+            </Label>
             <Input
               id="clear-phrase"
               value={confirmPhrase}
@@ -296,7 +310,7 @@ export function ClearDataSection({ email }: { email: string }) {
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={reset}>
-              Cancel
+              {dict.common.cancel}
             </Button>
             <Button
               type="submit"
@@ -304,7 +318,9 @@ export function ClearDataSection({ email }: { email: string }) {
               className="bg-red-600 hover:bg-red-700 text-white"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Clear my data
+              {busy
+                ? dict.studentDashboard.clearDataClearing
+                : dict.studentDashboard.clearDataConfirmBtn}
             </Button>
           </div>
         </form>
@@ -313,12 +329,12 @@ export function ClearDataSection({ email }: { email: string }) {
       <Dialog
         open={step === "done"}
         onClose={reset}
-        title="Learning data cleared"
-        description="Your account is still active. You can start Daily Papers again from onboarding."
+        title={dict.studentDashboard.clearDataSuccessTitle}
+        description={dict.studentDashboard.clearDataSuccessDesc}
       >
         <div className="flex justify-end">
           <Button type="button" onClick={reset}>
-            Done
+            {dict.common.close}
           </Button>
         </div>
       </Dialog>

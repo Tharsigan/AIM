@@ -1,27 +1,35 @@
 import { NextResponse } from "next/server";
 import { createAdminClient, requirePrimaryAdmin } from "@/lib/supabase/server";
+import { canManageTargetAdmin } from "@/lib/admin-guards";
 
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePrimaryAdmin();
+    const session = await requirePrimaryAdmin();
     const { id } = await context.params;
     const body = await req.json();
     const admin = createAdminClient();
 
-    // Ensure target is not the Primary Admin
+    // Ensure target exists, is not self, and is not Primary Admin
     const { data: target } = await admin
       .from("profiles")
       .select("id, is_primary_admin, role")
       .eq("id", id)
-      .single();
+      .maybeSingle();
 
-    if (!target) {
-      return NextResponse.json({ error: "Admin account not found." }, { status: 404 });
-    }
-    if (target.is_primary_admin) {
+    const check = canManageTargetAdmin(session.profile, target);
+    if (!check.allowed) {
+      if (check.reason === "NOT_FOUND") {
+        return NextResponse.json({ error: "Admin account not found." }, { status: 404 });
+      }
+      if (check.reason === "SELF_MODIFICATION_FORBIDDEN") {
+        return NextResponse.json(
+          { error: "You cannot modify your own Primary Admin account." },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { error: "The Primary Admin account cannot be modified or suspended." },
         { status: 403 }
@@ -67,7 +75,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requirePrimaryAdmin();
+    const session = await requirePrimaryAdmin();
     const { id } = await context.params;
     const admin = createAdminClient();
 
@@ -75,12 +83,19 @@ export async function DELETE(
       .from("profiles")
       .select("id, is_primary_admin")
       .eq("id", id)
-      .single();
+      .maybeSingle();
 
-    if (!target) {
-      return NextResponse.json({ error: "Admin account not found." }, { status: 404 });
-    }
-    if (target.is_primary_admin) {
+    const check = canManageTargetAdmin(session.profile, target);
+    if (!check.allowed) {
+      if (check.reason === "NOT_FOUND") {
+        return NextResponse.json({ error: "Admin account not found." }, { status: 404 });
+      }
+      if (check.reason === "SELF_MODIFICATION_FORBIDDEN") {
+        return NextResponse.json(
+          { error: "You cannot remove your own admin account." },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { error: "The Primary Admin account cannot be deleted." },
         { status: 403 }

@@ -22,7 +22,7 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
               <img
-                src="/brand/aim-logo.png"
+                src="/brand/aim-logo.svg"
                 alt="AIM Logo"
                 width={40}
                 height={40}

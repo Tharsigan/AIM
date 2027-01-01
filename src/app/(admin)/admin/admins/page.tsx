@@ -23,7 +23,7 @@ import type { Profile } from "@/types/database";
 
 export default function AdminAccountsPage() {
   const { toast } = useToast();
-  const { dict } = useI18n();
+  const { dict, t } = useI18n();
   const [admins, setAdmins] = useState<Profile[]>([]);
   const [isPrimary, setIsPrimary] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -60,11 +60,11 @@ export default function AdminAccountsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Failed", message: data.error, type: "error" });
+        toast({ title: dict.admin.adminActionFailed, message: data.error, type: "error" });
         return;
       }
       toast({
-        title: "Admin Account Added",
+        title: dict.admin.adminAdded,
         message: data.message,
         type: "success",
       });
@@ -88,28 +88,28 @@ export default function AdminAccountsPage() {
     });
     const data = await res.json();
     if (!res.ok) {
-      toast({ title: "Action Failed", message: data.error, type: "error" });
+      toast({ title: dict.admin.adminActionFailed, message: data.error, type: "error" });
       return;
     }
     toast({
       title:
         admin_approval_status === "approved"
-          ? "Admin Approved!"
-          : "Admin Request Rejected",
+          ? dict.admin.badgeApproved
+          : dict.admin.badgeRejected,
       type: "success",
     });
     await loadAdmins();
   };
 
   const handleRemoveAdmin = async (id: string, adminEmail: string) => {
-    if (!confirm(`Remove admin privileges from ${adminEmail}?`)) return;
+    if (!confirm(t("admin.adminRemoveConfirm", { email: adminEmail }))) return;
     const res = await fetch(`/api/admin/admins/${id}`, { method: "DELETE" });
     const data = await res.json();
     if (!res.ok) {
-      toast({ title: "Action Failed", message: data.error, type: "error" });
+      toast({ title: dict.admin.adminActionFailed, message: data.error, type: "error" });
       return;
     }
-    toast({ title: "Admin Removed", type: "success" });
+    toast({ title: dict.admin.adminRemoved, type: "success" });
     await loadAdmins();
   };
 
@@ -129,12 +129,12 @@ export default function AdminAccountsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <UserPlus className="h-5 w-5" />
-            Add New Admin Account
+            {dict.admin.adminAddTitle}
           </CardTitle>
           <CardDescription>
             {isPrimary
-              ? "As Primary Admin, new admin accounts you create are immediately approved."
-              : "New admin accounts you create will remain pending until approved by the Primary Admin."}
+              ? dict.admin.adminAddPrimaryDesc
+              : dict.admin.adminAddSecondaryDesc}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -143,7 +143,7 @@ export default function AdminAccountsPage() {
             className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="adminEmail">Email Address</Label>
+              <Label htmlFor="adminEmail">{dict.auth.email}</Label>
               <Input
                 id="adminEmail"
                 type="email"
@@ -155,10 +155,10 @@ export default function AdminAccountsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="adminName">Full Name</Label>
+              <Label htmlFor="adminName">{dict.auth.fullName}</Label>
               <Input
                 id="adminName"
-                placeholder="Admin Name"
+                placeholder={dict.admin.adminDefaultName}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -166,11 +166,11 @@ export default function AdminAccountsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="adminPass">Temporary Password (if new)</Label>
+              <Label htmlFor="adminPass">{dict.admin.adminTempPass}</Label>
               <Input
                 id="adminPass"
                 type="password"
-                placeholder="Min 6 chars (optional if user exists)"
+                placeholder={dict.auth.passwordMinLength}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -182,7 +182,7 @@ export default function AdminAccountsPage() {
               ) : (
                 <UserPlus className="h-4 w-4" />
               )}
-              Add Admin
+              {dict.admin.adminAddBtn}
             </Button>
           </form>
         </CardContent>
@@ -193,44 +193,44 @@ export default function AdminAccountsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5" />
-            Platform Administrators ({admins.length})
+            {t("admin.adminListTitle", { count: admins.length })}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="py-10 text-center text-slate-500">
-              Loading admin accounts...
+              {dict.common.loading}
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-[#293140]">
               {admins.map((a) => (
                 <div
                   key={a.id}
                   className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-navy-900">
-                        {a.full_name || "Administrator"}
+                      <span className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
+                        {a.full_name || dict.admin.adminDefaultName}
                       </span>
                       {a.is_primary_admin ? (
                         <Badge className="bg-navy-900 text-white">
                           <Lock className="h-3 w-3 mr-1" />
-                          Primary Admin (Protected)
+                          {dict.admin.adminPrimaryBadge}
                         </Badge>
                       ) : a.admin_approval_status === "pending" ? (
                         <Badge variant="warning">
                           <Clock className="h-3 w-3 mr-1" />
-                          Pending Primary Approval
+                          {dict.admin.adminPendingBadge}
                         </Badge>
                       ) : a.admin_approval_status === "rejected" ? (
-                        <Badge variant="destructive">Rejected</Badge>
+                        <Badge variant="destructive">{dict.admin.practiceReqFilterRejected}</Badge>
                       ) : (
-                        <Badge variant="success">Approved Admin</Badge>
+                        <Badge variant="success">{dict.admin.adminApprovedBadge}</Badge>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500">
-                      {a.email} • Added {formatDate(a.created_at)}
+                    <p className="text-xs text-slate-500 dark:text-[#A1AAB8]">
+                      {a.email} • {t("admin.adminAddedAt", { date: formatDate(a.created_at) })}
                     </p>
                   </div>
 
@@ -243,7 +243,7 @@ export default function AdminAccountsPage() {
                             onClick={() => handleApproval(a.id, "approved")}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Approve
+                            {dict.admin.practiceReqApprove}
                           </Button>
                           <Button
                             size="sm"
@@ -251,14 +251,15 @@ export default function AdminAccountsPage() {
                             onClick={() => handleApproval(a.id, "rejected")}
                           >
                             <XCircle className="h-3.5 w-3.5 text-red-600" />
-                            Reject
+                            {dict.admin.practiceReqReject}
                           </Button>
                         </>
                       )}
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-red-600 hover:bg-red-50"
+                        aria-label={dict.common.delete}
+                        className="text-red-600 hover:bg-red-50 min-w-[44px] sm:min-w-[32px]"
                         onClick={() => handleRemoveAdmin(a.id, a.email)}
                       >
                         <Trash2 className="h-4 w-4" />

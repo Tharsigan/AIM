@@ -5,9 +5,20 @@ import {
   isRulesAcknowledgmentProtectedPath,
   needsRulesAcknowledgment,
 } from "@/lib/rules-acknowledgment";
+import { isAuthorizedAdminProfile } from "@/lib/admin-guards";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+
+  const requiresAuthCheck =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/admin") ||
+    isRulesAcknowledgmentProtectedPath(pathname);
+
+  if (!requiresAuthCheck) {
+    return supabaseResponse;
+  }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -36,8 +47,6 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
 
   // Protect /dashboard routes
   if (pathname.startsWith("/dashboard")) {
@@ -145,10 +154,12 @@ export async function updateSession(request: NextRequest) {
 
     if (
       !profile ||
-      profile.role !== "admin" ||
-      profile.status !== "active" ||
-      profile.admin_approval_status === "pending" ||
-      profile.admin_approval_status === "rejected"
+      !isAuthorizedAdminProfile({
+        id: user.id,
+        role: profile.role,
+        status: profile.status,
+        admin_approval_status: profile.admin_approval_status,
+      })
     ) {
       const dashUrl = request.nextUrl.clone();
       dashUrl.pathname = "/dashboard";

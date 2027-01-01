@@ -24,6 +24,7 @@ import { AuthPromptDialog } from "@/components/auth/AuthPromptDialog";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/i18n/provider";
 import { formatDateTime } from "@/lib/utils";
+import { invalidateStudentDashboardCache } from "@/lib/student-dashboard-client";
 import {
   PdfCardGrid,
   PdfDocumentCard,
@@ -222,9 +223,9 @@ export default function DailyPapersPage() {
       await load(true);
     } catch (error) {
       toast({
-        title: "Could not refresh answers",
+        title: dict.studentDashboard.dailyRefreshError,
         message:
-          error instanceof Error ? error.message : "Please try again.",
+          error instanceof Error ? error.message : dict.common.networkError,
         type: "error",
       });
     } finally {
@@ -314,12 +315,16 @@ export default function DailyPapersPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast({ title: "Error", message: json.error || "Failed", type: "error" });
+        toast({
+          title: dict.common.error,
+          message: json.error || dict.studentDashboard.dailyActionFailed,
+          type: "error",
+        });
         return;
       }
       toast({
-        title: "Starting unit saved",
-        message: json.message || "Progression initialized.",
+        title: dict.studentDashboard.dailyOnboardingSaved,
+        message: json.message || dict.studentDashboard.dailyOnboardingSaved,
         type: "success",
       });
       await load();
@@ -334,8 +339,8 @@ export default function DailyPapersPage() {
     const value = Number.parseInt(String(marks).trim(), 10);
     if (!Number.isFinite(value) || value < 1 || value > 10) {
       toast({
-        title: "Invalid marks",
-        message: "Enter an integer from 1 to 10.",
+        title: dict.studentDashboard.dailyInvalidMarks,
+        message: dict.studentDashboard.dailyInvalidMarksDesc,
         type: "error",
       });
       return;
@@ -350,15 +355,16 @@ export default function DailyPapersPage() {
       const json = await res.json();
       if (!res.ok) {
         toast({
-          title: "Submission error",
-          message: json.error || "Could not save score.",
+          title: dict.studentDashboard.dailySubmitError,
+          message: json.error || dict.studentDashboard.dailyActionFailed,
           type: "error",
         });
         return;
       }
+      invalidateStudentDashboardCache();
       toast({
-        title: "Score submitted",
-        message: json.message || "Saved.",
+        title: dict.studentDashboard.dailySubmitSuccess,
+        message: json.message || dict.studentDashboard.dailySubmitSuccess,
         type: "success",
       });
       setMarksPaper(null);
@@ -375,8 +381,8 @@ export default function DailyPapersPage() {
     const reason = requestReason.trim();
     if (reason.length < 10) {
       toast({
-        title: "Reason required",
-        message: "Please explain why you need access (at least 10 characters).",
+        title: dict.studentDashboard.dailyReasonRequired,
+        message: dict.studentDashboard.dailyReasonRequiredDesc,
         type: "error",
       });
       return;
@@ -390,12 +396,16 @@ export default function DailyPapersPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast({ title: "Request failed", message: json.error, type: "error" });
+        toast({
+          title: dict.studentDashboard.dailyRequestFailed,
+          message: json.error || dict.studentDashboard.dailyActionFailed,
+          type: "error",
+        });
         return;
       }
       toast({
-        title: "Request submitted",
-        message: json.message || "Status: Pending. An admin will review it.",
+        title: dict.studentDashboard.dailyRequestSuccess,
+        message: json.message || dict.studentDashboard.dailyRequestSuccess,
         type: "success",
       });
       setRequestUnit(null);
@@ -517,14 +527,14 @@ export default function DailyPapersPage() {
 
   const statusBadge = (status: Availability) => {
     if (status === "available")
-      return <Badge className="bg-emerald-600 text-white">Available</Badge>;
+      return <Badge className="bg-emerald-600 text-white">{dict.practice.statusAvailable}</Badge>;
     if (status === "completed")
-      return <Badge className="bg-navy-900 text-white">Completed</Badge>;
+      return <Badge className="bg-navy-900 text-white">{dict.practice.statusCompleted}</Badge>;
     if (status === "awaiting_next_day")
-      return <Badge variant="outline">Opens tomorrow</Badge>;
+      return <Badge variant="outline">{dict.practice.statusUpcoming}</Badge>;
     return (
       <Badge variant="outline" className="gap-1">
-        <Lock className="h-3 w-3" /> Locked
+        <Lock className="h-3 w-3" /> {dict.practice.statusLocked}
       </Badge>
     );
   };
@@ -781,7 +791,7 @@ export default function DailyPapersPage() {
                     <button
                       type="button"
                       disabled={noContent}
-                      className={`flex w-full min-w-0 items-center justify-between gap-3 text-left ${
+                      className={`flex w-full min-w-0 min-h-[44px] flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-left ${
                         noContent
                           ? "cursor-not-allowed"
                           : "hover:bg-slate-50 dark:hover:bg-[#1D2330]"
@@ -810,7 +820,7 @@ export default function DailyPapersPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-start sm:justify-end pl-6 sm:pl-0">
                       {noContent && (
                         <Badge variant="outline" className="text-[10px]">
                           Not uploaded
@@ -850,13 +860,13 @@ export default function DailyPapersPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 self-end text-xs sm:self-auto"
+                          className="min-h-[44px] sm:min-h-[32px] w-full sm:w-auto text-xs"
                           onClick={() => {
                             setRequestUnit(group);
                             setRequestReason("");
                           }}
                         >
-                          Request Access
+                          {dict.studentDashboard.requestAccessTitle}
                         </Button>
                       )}
                   </div>
@@ -1168,7 +1178,7 @@ export default function DailyPapersPage() {
           <form onSubmit={handleSubmitMarks} className="space-y-4">
             <div className="rounded-xl bg-slate-50 dark:bg-[#11141B] border border-slate-200 dark:border-[#293140] p-4 text-center">
               <p className="text-xs uppercase tracking-wider text-slate-500 mb-2">
-                Your Score
+                {dict.studentDashboard.yourScore}
               </p>
               <div className="flex items-center justify-center gap-2 text-3xl font-bold text-navy-900 dark:text-[#F1F5F9]">
                 <Input
@@ -1186,7 +1196,7 @@ export default function DailyPapersPage() {
                 <span>10</span>
               </div>
               <p className="text-xs text-slate-500 mt-2">
-                Enter an integer from 1 to 10. This score cannot be changed later.
+                {dict.studentDashboard.scoreHint}
               </p>
             </div>
             <div className="flex justify-end gap-2">
@@ -1195,13 +1205,13 @@ export default function DailyPapersPage() {
                 variant="outline"
                 onClick={() => setMarksPaper(null)}
               >
-                Cancel
+                {dict.common.cancel}
               </Button>
               <Button type="submit" disabled={submitting}>
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : null}
-                Submit
+                {dict.common.submit}
               </Button>
             </div>
           </form>
@@ -1216,20 +1226,61 @@ export default function DailyPapersPage() {
         maxWidth="max-w-5xl"
       >
         {viewingUrl && (
-          <iframe
-            src={viewingUrl}
-            title={viewingTitle}
-            className="w-full h-[65vh] sm:h-[75vh] rounded-xl border border-slate-200 bg-slate-100"
-          />
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <a
+                href={viewingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50 dark:border-[#293140] dark:bg-[#11141B] dark:text-[#F1F5F9] dark:hover:bg-[#1D2330]"
+              >
+                {dict.common.view} (PDF)
+              </a>
+              <a
+                href={viewingUrl}
+                download={`${(viewingTitle || "paper").trim().replace(/\.pdf$/i, "") || "paper"}.pdf`}
+                className="inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-lg bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800 dark:bg-navy-500 dark:hover:bg-navy-400"
+              >
+                {dict.studentDashboard.downloadPdf}
+              </a>
+            </div>
+            <iframe
+              src={viewingUrl}
+              title={viewingTitle}
+              className="w-full h-[60vh] sm:h-[75vh] rounded-xl border border-slate-200 bg-slate-100 dark:border-[#293140]"
+            />
+          </div>
         )}
       </Dialog>
 
       <Dialog
         open={Boolean(pdfNotice)}
         onClose={() => setPdfNotice(null)}
-        title={pdfNotice ? pdfNoticeContent[pdfNotice.state].title : undefined}
+        title={
+          pdfNotice
+            ? pdfNotice.state === "locked"
+              ? dict.studentDashboard.paperLocked
+              : pdfNotice.state === "answer-locked"
+                ? dict.studentDashboard.answersLocked
+                : pdfNotice.state === "preparing"
+                  ? dict.studentDashboard.paperPreparing
+                  : pdfNotice.state === "unavailable"
+                    ? dict.studentDashboard.paperUnavailable
+                    : dict.studentDashboard.paperLoadError
+            : undefined
+        }
         description={
-          pdfNotice ? pdfNoticeContent[pdfNotice.state].message : undefined
+          pdfNotice
+            ? pdfNotice.state === "locked"
+              ? dict.studentDashboard.paperLockedDesc
+              : pdfNotice.state === "answer-locked"
+                ? dict.studentDashboard.answersLockedDesc
+                : pdfNotice.state === "preparing"
+                  ? dict.studentDashboard.paperPreparingDesc
+                  : pdfNotice.state === "unavailable"
+                    ? dict.studentDashboard.paperUnavailableDesc
+                    : dict.studentDashboard.paperLoadErrorDesc
+            : undefined
         }
         maxWidth="max-w-md"
       >
@@ -1250,7 +1301,7 @@ export default function DailyPapersPage() {
                 className="w-full sm:w-auto"
                 onClick={() => setPdfNotice(null)}
               >
-                Close
+                {dict.common.close}
               </Button>
               {pdfNotice.state === "locked" &&
                 pdfNotice.previousPaper && (
@@ -1259,7 +1310,7 @@ export default function DailyPapersPage() {
                     className="w-full sm:w-auto"
                     onClick={openPreviousPaper}
                   >
-                    Go to Previous Paper
+                    {dict.studentDashboard.goToPreviousPaper}
                   </Button>
                 )}
             </div>
@@ -1274,8 +1325,8 @@ export default function DailyPapersPage() {
           setRequestUnit(null);
           setRequestReason("");
         }}
-        title="Request Access"
-        description="Ask an admin for permission to access this unit outside your normal progression."
+        title={dict.studentDashboard.requestAccessTitle}
+        description={dict.studentDashboard.requestAccessDesc}
       >
         {requestUnit && data && (
           <form onSubmit={requestPractice} className="space-y-4">

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700 dark:focus-visible:ring-navy-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0D12] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 cursor-pointer",  {
+"inline-flex items-center justify-center gap-2 whitespace-normal text-center rounded-lg text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy-700 dark:focus-visible:ring-navy-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0B0D12] disabled:pointer-events-none disabled:opacity-50 disabled:active:scale-100 cursor-pointer",  {
     variants: {
       variant: {
         default:
@@ -20,10 +20,10 @@ const buttonVariants = cva(
         whatsapp: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-12 rounded-xl px-6 text-base",
-        icon: "h-10 w-10",
+        default: "min-h-[44px] sm:min-h-[40px] px-4 py-2",
+        sm: "min-h-[44px] sm:min-h-[32px] rounded-md px-3 py-1.5 text-xs",
+        lg: "min-h-[48px] rounded-xl px-6 py-2.5 text-base",
+        icon: "h-11 w-11 sm:h-10 sm:w-10",
       },
     },
     defaultVariants: {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { createAdminClient, requireAdmin } from "@/lib/supabase/server";
+import { validateWebsiteSettingsInput } from "@/lib/admin-guards";
 
 export async function GET() {
   try {
@@ -38,6 +39,11 @@ export async function PATCH(req: Request) {
       updated_by: session.userId,
       updated_at: new Date().toISOString(),
     };
+
+    const validation = validateWebsiteSettingsInput(payload);
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
 
     const { data: existing } = await admin
       .from("website_settings")

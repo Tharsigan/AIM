@@ -119,7 +119,7 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 group-hover:scale-105 transition-transform">
                       <Atom className="h-6 w-6" />
                     </div>
-                    <Badge variant="physics">11 {dict.common.unit}</Badge>
+                    <Badge variant="physics">11 {dict.common.units}</Badge>
                   </div>
                   <CardTitle className="text-xl sm:text-2xl group-hover:text-navy-700 dark:group-hover:text-navy-300 transition-colors">
                     {dict.common.alPhysics}
@@ -154,7 +154,7 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 group-hover:scale-105 transition-transform">
                       <FlaskConical className="h-6 w-6" />
                     </div>
-                    <Badge variant="chemistry">14 {dict.common.unit}</Badge>
+                    <Badge variant="chemistry">14 {dict.common.units}</Badge>
                   </div>
                   <CardTitle className="text-xl sm:text-2xl group-hover:text-navy-700 dark:group-hover:text-navy-300 transition-colors">
                     {dict.common.alChemistry}

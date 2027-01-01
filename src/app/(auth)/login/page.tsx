@@ -22,10 +22,10 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(() => {
     if (errorParam === "account_suspended") {
-      return "Your account has been suspended. Please contact an administrator.";
+      return dict.auth.accountSuspended;
     }
     if (errorParam === "auth_callback_failed") {
-      return "Google sign-in could not be completed. Please try again.";
+      return dict.auth.googleCallbackFailed;
     }
     return "";
   });
@@ -59,9 +59,7 @@ function LoginForm() {
     setError("");
 
     if (!isSupabaseConfigured()) {
-      setError(
-        "Supabase is not configured yet. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your .env file."
-      );
+      setError(dict.auth.notConfigured);
       return;
     }
 
@@ -74,12 +72,16 @@ function LoginForm() {
       });
 
       if (signInError) {
-        setError(signInError.message);
+        setError(
+          signInError.message.toLowerCase().includes("invalid login credentials")
+            ? dict.auth.invalidCredentials
+            : signInError.message
+        );
         return;
       }
 
       if (!data.user) {
-        setError("Authentication failed. Please try again.");
+        setError(dict.auth.authFailed);
         return;
       }
 
@@ -91,15 +93,13 @@ function LoginForm() {
         .maybeSingle();
 
       if (profileError) {
-        setError(
-          `Database profile error: ${profileError.message}. Make sure the Supabase SQL schema has been applied.`
-        );
+        setError(dict.auth.authFailed);
         return;
       }
 
       if (profile?.status === "suspended") {
         await supabase.auth.signOut();
-        setError("Your account has been suspended. Please contact an administrator.");
+        setError(dict.auth.accountSuspended);
         return;
       }
 
@@ -110,8 +110,8 @@ function LoginForm() {
       ) {
         setError(
           profile.admin_approval_status === "pending"
-            ? "Your admin account is awaiting approval from the Primary Admin."
-            : "Your admin access request was rejected."
+            ? dict.auth.adminPendingApproval
+            : dict.auth.adminRejected
         );
         await supabase.auth.signOut();
         return;
@@ -129,19 +129,21 @@ function LoginForm() {
         );
       }
     } catch {
-      setError("An unexpected error occurred during login.");
+      setError(dict.auth.unexpectedLoginError);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50 dark:bg-[#0B0D12] subtle-grid">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-3 sm:px-4 py-6 sm:py-12 bg-slate-50 dark:bg-[#0B0D12] subtle-grid">
       <Card className="w-full max-w-md shadow-lg border-slate-200 dark:border-[#293140]">
         <CardHeader className="text-center space-y-2">
           <img
-            src="/brand/aim-logo.png"
+            src="/brand/aim-logo.svg"
             alt="AIM Logo"
+            width={64}
+            height={64}
             className="mx-auto h-16 w-16 rounded-full object-contain bg-white border border-slate-200 dark:border-[#293140] p-1 shadow-sm"
           />
           <CardTitle className="text-2xl font-bold">{dict.auth.loginTitle}</CardTitle>

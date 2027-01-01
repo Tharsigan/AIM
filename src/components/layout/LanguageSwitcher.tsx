@@ -50,7 +50,7 @@ export function LanguageSwitcher({
               onClick={() => setLocale(item.code)}
               aria-pressed={active}
               className={cn(
-                "min-h-[32px] px-2 py-1 rounded-md transition-colors whitespace-nowrap",
+                "min-h-[40px] sm:min-h-[32px] px-2.5 sm:px-2 py-1 rounded-md transition-colors whitespace-nowrap",
                 active
                   ? variant === "dark"
                     ? "bg-white text-navy-950 shadow-sm"

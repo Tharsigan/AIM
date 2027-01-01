@@ -10,12 +10,15 @@ import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { SidebarStreak } from "@/components/student/SidebarStreak";
 import { useI18n, type TranslationKey } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
+import {
+  fetchStudentDashboard,
+  invalidateStudentDashboardCache,
+} from "@/lib/student-dashboard-client";
 
 function MobileStreakCount() {
   const [n, setN] = useState(0);
   useEffect(() => {
-    fetch("/api/student/dashboard", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchStudentDashboard<{ streaks?: { current?: number } }>()
       .then((j) => {
         if (j?.streaks?.current != null) setN(Number(j.streaks.current) || 0);
       })
@@ -69,7 +72,7 @@ const SidebarContent = React.memo(function SidebarContent({
       <div className="p-5 border-b border-navy-800 flex items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/brand/aim-logo.png"
+            src="/brand/aim-logo.svg"
             alt="AIM Logo"
             width={36}
             height={36}
@@ -86,7 +89,7 @@ const SidebarContent = React.memo(function SidebarContent({
         <button
           onClick={onClose}
           aria-label={dict.nav.closeMenu}
-          className="lg:hidden text-navy-300 hover:text-white shrink-0"
+          className="lg:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg text-navy-300 hover:bg-navy-900 hover:text-white shrink-0"
         >
           <X className="h-5 w-5" />
         </button>
@@ -181,6 +184,7 @@ export function DashboardShell({
   const handleClose = React.useCallback(() => setSidebarOpen(false), []);
 
   const handleLogout = React.useCallback(async () => {
+    invalidateStudentDashboardCache();
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push("/login");
@@ -261,7 +265,7 @@ export function DashboardShell({
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md dark:border-[#293140] dark:bg-[#11141B]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(11,31,58,0.06)]"
         >
           <div className="grid grid-cols-5 items-stretch max-w-lg mx-auto px-1">
-            {navItems.slice(0, 5).map((item) => {
+            {(navItems.length > 5 ? navItems.slice(0, 4) : navItems).map((item) => {
               const isActive =
                 item.href === "/dashboard" || item.href === "/admin"
                   ? pathname === item.href
@@ -293,6 +297,21 @@ export function DashboardShell({
                 </Link>
               );
             })}
+            {navItems.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label={dict.nav.openMenu}
+                className="flex flex-col items-center justify-center gap-1 min-h-[54px] px-1 py-1.5 text-[10px] font-medium text-slate-500 hover:text-navy-900 dark:text-[#A1AAB8] dark:hover:text-[#F1F5F9] transition-colors min-w-0"
+              >
+                <span className="flex h-7 w-10 items-center justify-center rounded-full">
+                  <Menu className="h-4 w-4" />
+                </span>
+                <span className="truncate max-w-full leading-none">
+                  {dict.common.all}
+                </span>
+              </button>
+            )}
           </div>
         </nav>
       </div>

@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/test-daily-unit-progression.mjs scripts/test-rules-acknowledgment.mjs",
+    "test": "node --test scripts/test-daily-unit-progression.mjs scripts/test-rules-acknowledgment.mjs scripts/test-admin-guards.mjs",
     "create-admin": "node scripts/create-admin.mjs"
   },
   "dependencies": {

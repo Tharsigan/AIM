@@ -28,17 +28,15 @@ export default function RegisterPage() {
     setError("");
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+      setError(dict.auth.passwordMinLength);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(dict.auth.passwordMismatch);
       return;
     }
     if (!isSupabaseConfigured()) {
-      setError(
-        "Supabase is not configured yet. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your .env file."
-      );
+      setError(dict.auth.notConfigured);
       return;
     }
 
@@ -78,7 +76,7 @@ export default function RegisterPage() {
         setSuccess(true);
       }
     } catch {
-      setError("An unexpected error occurred during registration.");
+      setError(dict.auth.unexpectedRegisterError);
     } finally {
       setLoading(false);
     }
@@ -104,12 +102,14 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 bg-slate-50 dark:bg-[#0B0D12] subtle-grid">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-3 sm:px-4 py-6 sm:py-12 bg-slate-50 dark:bg-[#0B0D12] subtle-grid">
       <Card className="w-full max-w-md shadow-lg border-slate-200 dark:border-[#293140]">
         <CardHeader className="text-center space-y-2">
           <img
-            src="/brand/aim-logo.png"
+            src="/brand/aim-logo.svg"
             alt="AIM Logo"
+            width={64}
+            height={64}
             className="mx-auto h-16 w-16 rounded-full object-contain bg-white border border-slate-200 dark:border-[#293140] p-1 shadow-sm"
           />
           <CardTitle className="text-2xl font-bold">{dict.auth.registerTitle}</CardTitle>

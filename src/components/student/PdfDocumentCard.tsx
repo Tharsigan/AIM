@@ -5,6 +5,7 @@ import { Eye, FileText, Lock, ClipboardCheck, Unlock, Clock } from "lucide-react
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n/provider";
 
 export interface PdfDocumentCardProps {
   title: string;
@@ -42,7 +43,7 @@ export function PdfDocumentCard({
   locked = false,
   lockReason,
   accent = "question",
-  primaryLabel = "View",
+  primaryLabel,
   onPrimary,
   onLockedPrimary,
   primaryDisabled,
@@ -52,6 +53,8 @@ export function PdfDocumentCard({
   secondaryDisabled,
   className,
 }: PdfDocumentCardProps) {
+  const { dict } = useI18n();
+  const resolvedPrimaryLabel = primaryLabel ?? dict.common.view;
   const accentBar =
     accent === "answer"
       ? "from-emerald-500/90 to-emerald-700/80"
@@ -100,7 +103,7 @@ export function PdfDocumentCard({
               {locked ? (
                 <Lock className="h-3 w-3 text-amber-500" />
               ) : (
-                <Eye className="h-3 w-3 text-navy-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-navy-300" />
+                <Eye className="h-3 w-3 text-navy-600 opacity-75 sm:opacity-0 transition-opacity sm:group-hover:opacity-100 dark:text-navy-300" />
               )}
             </div>
           </div>
@@ -163,7 +166,7 @@ export function PdfDocumentCard({
               ) : (
                 <Eye className="h-3.5 w-3.5" />
               )}
-              {primaryLabel}
+              {primaryLabel ? primaryLabel : resolvedPrimaryLabel}
             </Button>
           )}
           {(onSecondary || onLockedSecondary) && secondaryLabel && (

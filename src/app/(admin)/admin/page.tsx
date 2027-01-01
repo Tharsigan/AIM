@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Users,
-  FileText,
   Atom,
   FlaskConical,
   Loader2,
   ArrowRight,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -39,13 +39,29 @@ export default function AdminOverviewPage() {
   const { dict } = useI18n();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadOverview = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      const d = await res.json();
+      if (!res.ok || d.error) {
+        setErrorMsg(d.error || dict.common.networkError);
+        return;
+      }
+      setData(d);
+    } catch {
+      setErrorMsg(dict.common.networkError);
+    } finally {
+      setLoading(false);
+    }
+  }, [dict.common.networkError]);
 
   useEffect(() => {
-    fetch("/api/admin/overview")
-      .then((r) => r.json())
-      .then((d) => setData(d))
-      .finally(() => setLoading(false));
-  }, []);
+    void loadOverview();
+  }, [loadOverview]);
 
   if (loading) {
     return (
@@ -53,6 +69,19 @@ export default function AdminOverviewPage() {
         <Loader2 className="h-5 w-5 animate-spin" />
         <span>{dict.common.loading}</span>
       </div>
+    );
+  }
+
+  if (errorMsg) {
+    return (
+      <Card className="p-8 text-center space-y-3 max-w-lg mx-auto">
+        <p className="font-semibold text-navy-900 dark:text-[#F1F5F9]">{dict.common.error}</p>
+        <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">{errorMsg}</p>
+        <Button variant="outline" size="sm" onClick={() => void loadOverview()}>
+          <RefreshCw className="h-4 w-4" />
+          {dict.common.refresh}
+        </Button>
+      </Card>
     );
   }
 
@@ -139,7 +168,7 @@ export default function AdminOverviewPage() {
                     </p>
                     <p className="text-xs text-slate-500 dark:text-[#A1AAB8]">
                       {translateSubjectName(sub.subject?.name, dict)} •{" "}
-                      {dict.nav.pdfLibrary} • {formatDateTime(sub.submitted_at)}
+                      {dict.nav.dailyMcq} • {formatDateTime(sub.submitted_at)}
                     </p>
                   </div>
                   <Badge variant="secondary">{sub.score_percentage}%</Badge>

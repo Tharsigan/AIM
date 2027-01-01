@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -81,10 +82,13 @@ function lookupKey(dict: TranslationDictionary, key: string): string {
   return typeof current === "string" ? current : key;
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const saved = readPersistedLocale();
     if (saved) {
       setLocaleState(saved);

@@ -41,7 +41,7 @@ const STATUS_BADGE: Record<string, "default" | "secondary" | "success" | "warnin
 
 export default function AdminPdfsPage() {
   const { toast } = useToast();
-  const { dict } = useI18n();
+  const { dict, t } = useI18n();
   const [pdfs, setPdfs] = useState<PdfResource[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
@@ -104,8 +104,8 @@ export default function AdminPdfsPage() {
     e.preventDefault();
     if (!file || !title || !subjectId) {
       toast({
-        title: "Missing Fields",
-        message: "Please select a PDF file, title, and subject.",
+        title: dict.admin.pdfMissingFields,
+        message: dict.admin.pdfMissingFieldsDesc,
         type: "error",
       });
       return;
@@ -131,13 +131,13 @@ export default function AdminPdfsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Upload Failed", message: data.error, type: "error" });
+        toast({ title: dict.admin.pdfUploadFailed, message: data.error, type: "error" });
         return;
       }
 
       toast({
-        title: "PDF Uploaded",
-        message: "Original PDF preserved in Supabase Storage.",
+        title: dict.admin.pdfUploaded,
+        message: dict.admin.pdfUploadedDesc,
         type: "success",
       });
       setFile(null);
@@ -155,7 +155,7 @@ export default function AdminPdfsPage() {
       pdf.status === "published" &&
       (pdf.submission_count || 0) > 0 &&
       !confirm(
-        `${pdf.submission_count} student submission(s) already exist for this PDF. Unpublishing will hide it from new attempts. Continue?`
+        t("admin.pdfUnpublishConfirm", { count: pdf.submission_count || 0 })
       )
     ) {
       return;
@@ -168,13 +168,13 @@ export default function AdminPdfsPage() {
     const data = await res.json();
     if (!res.ok) {
       toast({
-        title: "Cannot Update Status",
-        message: data.error || "Please ensure unit and approved questions are ready.",
+        title: dict.admin.pdfStatusUpdateFailed,
+        message: data.error || dict.admin.pdfStatusUpdateFailed,
         type: "error",
       });
       return;
     }
-    toast({ title: `PDF marked as ${nextStatus}`, type: "success" });
+    toast({ title: dict.admin.pdfStatusUpdated, type: "success" });
     await loadData();
   };
 
@@ -182,9 +182,7 @@ export default function AdminPdfsPage() {
     if (!newOrder || newOrder < 1 || newOrder === pdf.set_order) return;
     if (
       (pdf.status === "published" || (pdf.submission_count || 0) > 0) &&
-      !confirm(
-        "Changing the sequence number of a published or attempted PDF may affect unit ordering. Continue?"
-      )
+      !confirm(dict.admin.pdfSeqChangeConfirm)
     ) {
       return;
     }
@@ -196,22 +194,32 @@ export default function AdminPdfsPage() {
     const data = await res.json();
     if (!res.ok) {
       toast({
-        title: "Sequence Update Failed",
-        message: data.error || "Could not update sequence number.",
+        title: dict.admin.pdfSeqUpdateFailed,
+        message: data.error || dict.admin.pdfSeqUpdateFailed,
         type: "error",
       });
       return;
     }
-    toast({ title: `Sequence updated to #${newOrder}`, type: "success" });
+    toast({
+      title: t("admin.pdfSeqUpdated", { order: newOrder }),
+      type: "success",
+    });
     await loadData();
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Delete this PDF permanently from storage?")) return;
+    if (!confirm(dict.admin.pdfDeleteConfirm)) return;
     const res = await fetch(`/api/admin/pdfs?id=${id}`, { method: "DELETE" });
     if (res.ok) {
-      toast({ title: "PDF Deleted", type: "success" });
+      toast({ title: dict.admin.pdfDeleted, type: "success" });
       await loadData();
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast({
+        title: dict.common.error,
+        message: data.error || dict.admin.pdfDeleteFailed,
+        type: "error",
+      });
     }
   };
 
@@ -229,32 +237,30 @@ export default function AdminPdfsPage() {
       const data = await res.json();
       if (!res.ok) {
         toast({
-          title: "Drive Sync Failed",
-          message: data.error || "Could not sync from Google Drive.",
+          title: dict.admin.pdfDriveSyncFailed,
+          message: data.error || dict.admin.pdfDriveSyncFailed,
           type: "error",
         });
         return;
       }
       if (!data.configured) {
         toast({
-          title: "Google Drive Not Configured",
-          message:
-            data.errors?.[0] ||
-            "Configure GOOGLE_DRIVE_FOLDER_ID and Drive credentials in .env on the server.",
+          title: dict.admin.pdfDriveNotConfigured,
+          message: data.errors?.[0] || dict.admin.pdfDriveNotConfigured,
           type: "error",
         });
         return;
       }
       toast({
-        title: "Google Drive Sync Complete",
+        title: dict.admin.pdfDriveSyncComplete,
         message:
           data.message ||
-          `Synced ${data.syncedCount || 0} new, repaired ${data.repairedCount || 0} unit mapping(s), skipped ${data.skippedCount || 0}.`,
+          `Synced ${data.syncedCount || 0}, skipped ${data.skippedCount || 0}.`,
         type: "success",
       });
       if (data.errors?.length > 0) {
         toast({
-          title: "Some files had issues",
+          title: dict.admin.pdfDrivePartialIssues,
           message: data.errors[0],
           type: "error",
         });
@@ -270,7 +276,7 @@ export default function AdminPdfsPage() {
     if (!editingPdf) return;
     const trimmed = editTitle.trim();
     if (!trimmed) {
-      toast({ title: "Title Required", message: "PDF title cannot be empty.", type: "error" });
+      toast({ title: dict.admin.pdfTitleRequired, message: dict.admin.pdfTitleRequiredDesc, type: "error" });
       return;
     }
 
@@ -289,13 +295,13 @@ export default function AdminPdfsPage() {
       const data = await res.json();
       if (!res.ok) {
         toast({
-          title: "Update Failed",
-          message: data.error || "Could not update PDF details.",
+          title: dict.admin.pdfUpdateFailed,
+          message: data.error || dict.admin.pdfUpdateFailed,
           type: "error",
         });
         return;
       }
-      toast({ title: "PDF Updated", message: "PDF title saved.", type: "success" });
+      toast({ title: dict.admin.pdfUpdated, message: dict.admin.pdfUpdatedDesc, type: "success" });
       setEditingPdf(null);
       await loadData();
     } finally {
@@ -342,8 +348,8 @@ export default function AdminPdfsPage() {
 
     if (targetIds.length === 0) {
       toast({
-        title: "Nothing to Approve",
-        message: "All filtered PDFs are already published.",
+        title: dict.admin.pdfApproveAllEmpty,
+        message: dict.admin.pdfApproveAllEmpty,
         type: "info",
       });
       return;
@@ -359,15 +365,15 @@ export default function AdminPdfsPage() {
       const data = await res.json();
       if (!res.ok) {
         toast({
-          title: "Approve All Failed",
-          message: data.error || "Could not approve PDFs.",
+          title: dict.admin.pdfApproveAllFailed,
+          message: data.error || dict.admin.pdfApproveAllFailed,
           type: "error",
         });
         return;
       }
       toast({
-        title: "PDFs Approved & Published",
-        message: `Published ${data.updatedCount ?? targetIds.length} PDF(s).`,
+        title: dict.admin.pdfApproveAllSuccess,
+        message: `${data.updatedCount ?? targetIds.length}`,
         type: "success",
       });
       setSelectedIds((prev) => prev.filter((id) => !targetIds.includes(id)));
@@ -400,7 +406,7 @@ export default function AdminPdfsPage() {
           ) : (
             <RefreshCw className="h-4 w-4" />
           )}
-          {syncingDrive ? "Syncing Drive..." : "Sync from Google Drive"}
+          {syncingDrive ? dict.admin.pdfSyncingDrive : dict.admin.pdfSyncDrive}
         </Button>
       </div>
 
@@ -450,7 +456,7 @@ export default function AdminPdfsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pdfType">PDF Type</Label>
+                <Label htmlFor="pdfType">{dict.admin.pdfTypeLabel}</Label>
                 <Select
                   id="pdfType"
                   value={pdfType}
@@ -471,7 +477,7 @@ export default function AdminPdfsPage() {
                   onChange={(e) => setStatus(e.target.value)}
                 >
                   <option value="published">{dict.admin.statusPublished}</option>
-                  <option value="awaiting_review">Pending Approval</option>
+                  <option value="awaiting_review">{dict.admin.pdfPendingApproval}</option>
                   <option value="draft">{dict.admin.statusDraft}</option>
                 </Select>
               </div>
@@ -620,9 +626,9 @@ export default function AdminPdfsPage() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <Label htmlFor="admin-pdf-sort" className="text-xs text-slate-500 whitespace-nowrap">
-                Sort by
+                {dict.admin.pdfSortBy}
               </Label>
               <Select
                 id="admin-pdf-sort"
@@ -632,12 +638,12 @@ export default function AdminPdfsPage() {
                     e.target.value as "date_desc" | "date_asc" | "name_asc" | "name_desc"
                   )
                 }
-                className="w-48 h-9 text-xs"
+                className="w-full sm:w-48 min-h-[44px] sm:min-h-[36px] text-xs"
               >
-                <option value="date_desc">Upload Date (Newest)</option>
-                <option value="date_asc">Upload Date (Oldest)</option>
-                <option value="name_asc">Name (A → Z)</option>
-                <option value="name_desc">Name (Z → A)</option>
+                <option value="date_desc">{dict.admin.pdfSortDateDesc}</option>
+                <option value="date_asc">{dict.admin.pdfSortDateAsc}</option>
+                <option value="name_asc">{dict.admin.pdfSortNameAsc}</option>
+                <option value="name_desc">{dict.admin.pdfSortNameDesc}</option>
               </Select>
             </div>
           </div>
@@ -719,7 +725,7 @@ export default function AdminPdfsPage() {
                             handleSequenceChange(pdf, val);
                           }
                         }}
-                        className="w-16 h-8 text-xs"
+                        className="w-20 min-h-[44px] sm:min-h-[32px] text-xs"
                       />
                     </div>
 
@@ -752,14 +758,15 @@ export default function AdminPdfsPage() {
                       {pdf.status === "published"
                         ? dict.admin.unpublish
                         : pdf.status === "awaiting_review"
-                        ? "Approve & Publish"
+                        ? dict.admin.pdfApprovePublish
                         : dict.admin.publish}
                     </Button>
 
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-red-600 hover:bg-red-50"
+                      aria-label={dict.common.delete}
+                      className="text-red-600 hover:bg-red-50 min-w-[44px] sm:min-w-[32px]"
                       onClick={() => handleDelete(pdf.id)}
                     >
                       <Trash2 className="h-4 w-4" />

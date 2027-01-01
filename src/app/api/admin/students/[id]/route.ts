@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient, requireAdmin } from "@/lib/supabase/server";
+import { isValidStudentStatus } from "@/lib/admin-guards";
 
 export async function PATCH(
   req: Request,
@@ -10,7 +11,7 @@ export async function PATCH(
     const { id } = await context.params;
     const { status } = await req.json();
 
-    if (status !== "active" && status !== "suspended") {
+    if (!isValidStudentStatus(status)) {
       return NextResponse.json({ error: "Invalid status." }, { status: 400 });
     }
 
@@ -21,9 +22,10 @@ export async function PATCH(
       .eq("id", id)
       .eq("role", "student")
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!data) return NextResponse.json({ error: "Student not found." }, { status: 404 });
     return NextResponse.json({ student: data });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Error";

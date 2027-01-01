@@ -19,6 +19,7 @@ import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/layout/ThemeSwitcher";
 import { useI18n } from "@/i18n/provider";
 import { cn } from "@/lib/utils";
+import { invalidateStudentDashboardCache } from "@/lib/student-dashboard-client";
 
 export function Navbar({ whatsappUrl }: { whatsappUrl: string }) {
   const pathname = usePathname();
@@ -105,6 +106,7 @@ export function Navbar({ whatsappUrl }: { whatsappUrl: string }) {
   if (isDashboardRoute) return null;
 
   const handleLogout = async () => {
+    invalidateStudentDashboardCache();
     const supabase = createClient();
     await supabase.auth.signOut();
     setProfile(null);
@@ -118,7 +120,7 @@ export function Navbar({ whatsappUrl }: { whatsappUrl: string }) {
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
           <img
-            src="/brand/aim-logo.png"
+            src="/brand/aim-logo.svg"
             alt="AIM Logo"
             width={40}
             height={40}

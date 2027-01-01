@@ -17,6 +17,7 @@ import { ChartSkeleton, DashboardSkeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/i18n/provider";
 import { translateSubjectName } from "@/i18n/utils";
 import { formatDateTime } from "@/lib/utils";
+import { fetchStudentDashboard } from "@/lib/student-dashboard-client";
 
 const WeeklyPerformanceChart = dynamic(
   () =>
@@ -102,11 +103,11 @@ export default function PerformancePage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/student/dashboard", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchStudentDashboard<PerformancePayload>()
       .then((d) => {
-        if (d && !d.error) setData(d);
+        if (d) setData(d);
       })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 

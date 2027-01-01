@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { Profile } from "@/types/database";
+import { isAuthorizedAdminProfile } from "@/lib/admin-guards";
 
 export function isSupabaseServerConfigured(): boolean {
   return Boolean(
@@ -121,12 +122,7 @@ export async function requireAdmin(): Promise<{
   if (!session) {
     throw new Error("UNAUTHORIZED");
   }
-  if (
-    session.profile.role !== "admin" ||
-    session.profile.status !== "active" ||
-    session.profile.admin_approval_status === "pending" ||
-    session.profile.admin_approval_status === "rejected"
-  ) {
+  if (!isAuthorizedAdminProfile(session.profile)) {
     throw new Error("FORBIDDEN");
   }
   return session;

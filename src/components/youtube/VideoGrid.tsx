@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import { Play, ExternalLink, Calendar, Youtube, AlertCircle } from "lucide-react";
 import type { YouTubeVideo } from "@/types/database";
 import { Card } from "@/components/ui/card";
@@ -85,17 +86,17 @@ export function VideoGrid({
             className="overflow-hidden flex flex-col hover:shadow-md hover:border-navy-200 transition-all group"
           >
             <div className="relative aspect-video bg-navy-950 overflow-hidden">
-              <img
+              <Image
                 src={video.thumbnailUrl}
                 alt={video.title}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover group-hover:scale-105 transition-transform duration-300"
               />
               <button
                 onClick={() => setSelectedVideo(video)}
                 aria-label={`Watch ${video.title}`}
-                className="absolute inset-0 flex items-center justify-center bg-navy-950/30 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute inset-0 flex items-center justify-center bg-navy-950/25 sm:bg-navy-950/30 opacity-95 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
               >
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-navy-900 shadow-lg">
                   <Play className="h-5 w-5 fill-current ml-0.5" />
@@ -126,7 +127,8 @@ export function VideoGrid({
                   href={video.videoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-navy-900 dark:border-[#293140] dark:text-[#A1AAB8] dark:hover:bg-[#1D2330] dark:hover:text-[#F1F5F9] transition-colors"
+                  aria-label={dict.youtube.watchOnYoutube}
+                  className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] px-2.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-navy-900 dark:border-[#293140] dark:text-[#A1AAB8] dark:hover:bg-[#1D2330] dark:hover:text-[#F1F5F9] transition-colors"
                   title={dict.youtube.watchOnYoutube}
                 >
                   <ExternalLink className="h-3.5 w-3.5" />

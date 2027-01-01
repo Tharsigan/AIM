@@ -17,6 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/i18n/provider";
+import { translateSubjectName } from "@/i18n/utils";
 
 interface PracticeRequest {
   id: string;
@@ -94,6 +96,7 @@ function statusBadge(status: PracticeRequest["status"]) {
 
 export default function AdminPracticeRequestsPage() {
   const { toast } = useToast();
+  const { dict, t } = useI18n();
   const [requests, setRequests] = useState<PracticeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
@@ -182,11 +185,14 @@ export default function AdminPracticeRequestsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast({ title: "Error", message: data.error, type: "error" });
+        toast({ title: dict.common.error, message: data.error, type: "error" });
         return;
       }
       toast({
-        title: status === "approved" ? "Approved" : "Rejected",
+        title:
+          status === "approved"
+            ? dict.admin.practiceReqFilterApproved
+            : dict.admin.practiceReqFilterRejected,
         message: data.message,
         type: "success",
       });
@@ -202,11 +208,10 @@ export default function AdminPracticeRequestsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-navy-900 dark:text-[#F1F5F9]">
-          Request Access
+          {dict.admin.practiceReqTitle}
         </h1>
         <p className="text-sm text-slate-600 dark:text-[#A1AAB8] mt-1">
-          Review student requests for additional practice access to Physics and
-          Chemistry units. Approving grants real unit access immediately.
+          {dict.admin.practiceReqSubtitle}
         </p>
       </div>
 
@@ -216,10 +221,10 @@ export default function AdminPracticeRequestsPage() {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["all", "All"],
-                ["pending", "Pending"],
-                ["approved", "Approved"],
-                ["rejected", "Rejected"],
+                ["all", dict.admin.practiceReqFilterAll],
+                ["pending", dict.admin.practiceReqFilterPending],
+                ["approved", dict.admin.practiceReqFilterApproved],
+                ["rejected", dict.admin.practiceReqFilterRejected],
               ] as const
             ).map(([key, label]) => (
               <Button
@@ -238,7 +243,7 @@ export default function AdminPracticeRequestsPage() {
               variant={subjectFilter === "all" ? "default" : "outline"}
               onClick={() => setSubjectFilter("all")}
             >
-              All subjects
+              {dict.common.allSubjects}
             </Button>
             <Button
               size="sm"
@@ -246,7 +251,7 @@ export default function AdminPracticeRequestsPage() {
               onClick={() => setSubjectFilter("physics")}
             >
               <Atom className="h-3.5 w-3.5" />
-              Physics
+              {dict.common.physics}
             </Button>
             <Button
               size="sm"
@@ -254,7 +259,7 @@ export default function AdminPracticeRequestsPage() {
               onClick={() => setSubjectFilter("chemistry")}
             >
               <FlaskConical className="h-3.5 w-3.5" />
-              Chemistry
+              {dict.common.chemistry}
             </Button>
           </div>
         </div>
@@ -262,7 +267,7 @@ export default function AdminPracticeRequestsPage() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             className="pl-9"
-            placeholder="Search by student name, email, or ID…"
+            placeholder={`${dict.common.search}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -272,24 +277,110 @@ export default function AdminPracticeRequestsPage() {
       {loading ? (
         <div className="flex items-center gap-2 text-slate-500 py-12 justify-center">
           <Loader2 className="h-5 w-5 animate-spin" />
-          Loading…
+          {dict.common.loading}
         </div>
       ) : filtered.length === 0 ? (
         <Card className="p-10 text-center text-slate-500">
           <ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-50" />
-          No access requests match your filters.
+          {dict.admin.practiceReqEmpty}
         </Card>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#293140]">
-          <table className="w-full min-w-[800px] text-left text-sm">
+        <>
+          <div className="md:hidden space-y-3">
+            {filtered.map((r) => {
+              const ageMs =
+                r.status === "pending" && now !== null
+                  ? getRequestAge(r.requested_at, now)
+                  : null;
+              const overdue = ageMs !== null && ageMs > RESPONSE_WINDOW_MS;
+              return (
+                <Card key={r.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-navy-900 dark:text-[#F1F5F9] truncate">
+                        {r.student?.full_name || "Student"}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {r.student?.email}
+                      </p>
+                    </div>
+                    {statusBadge(r.status)}
+                  </div>
+                  <div className="rounded-lg bg-slate-50 dark:bg-[#11141B] p-2.5 text-xs space-y-1">
+                    <p className="font-medium text-navy-900 dark:text-[#F1F5F9]">
+                      {r.subject?.name ? translateSubjectName(r.subject.name, dict) : "—"} ·{" "}
+                      {dict.common.unit}{" "}
+                      {r.unit?.unit_number != null
+                        ? String(r.unit.unit_number).padStart(2, "0")
+                        : "—"}
+                    </p>
+                    <p className="text-slate-600 dark:text-[#A1AAB8] line-clamp-2">
+                      {r.reason ||
+                        (r.admin_note?.startsWith("Student reason:")
+                          ? r.admin_note.replace(/^Student reason:\s*/, "")
+                          : dict.admin.practiceReqNoReason)}
+                    </p>
+                    <p className="text-slate-500">
+                      {formatColomboDateTime(r.requested_at)}
+                    </p>
+                    {overdue && (
+                      <Badge className="bg-red-600 text-white">
+                        {dict.admin.practiceReqOverdue}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => setDetail(r)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {dict.common.view}
+                    </Button>
+                    {r.status === "pending" && (
+                      <>
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          disabled={actingId === r.id}
+                          onClick={() =>
+                            setConfirm({ request: r, action: "approved" })
+                          }
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          {dict.admin.practiceReqApprove}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          disabled={actingId === r.id}
+                          onClick={() =>
+                            setConfirm({ request: r, action: "rejected" })
+                          }
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          {dict.admin.practiceReqReject}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 dark:border-[#293140]">
+            <table className="w-full min-w-[800px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:bg-[#11141B] dark:text-[#A1AAB8]">
               <tr>
-                <th className="px-3 py-3 font-semibold">Student</th>
-                <th className="px-3 py-3 font-semibold">Subject / Unit</th>
-                <th className="px-3 py-3 font-semibold">Reason</th>
-                <th className="px-3 py-3 font-semibold">Requested</th>
-                <th className="px-3 py-3 font-semibold">Status</th>
-                <th className="px-3 py-3 font-semibold text-right">Actions</th>
+                <th className="px-3 py-3 font-semibold">{dict.admin.practiceReqColStudent}</th>
+                <th className="px-3 py-3 font-semibold">{dict.admin.practiceReqColSubjectUnit}</th>
+                <th className="px-3 py-3 font-semibold">{dict.admin.practiceReqColReason}</th>
+                <th className="px-3 py-3 font-semibold">{dict.admin.practiceReqColRequested}</th>
+                <th className="px-3 py-3 font-semibold">{dict.admin.practiceReqColStatus}</th>
+                <th className="px-3 py-3 font-semibold text-right">{dict.admin.practiceReqColActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#293140]">
@@ -323,10 +414,10 @@ export default function AdminPracticeRequestsPage() {
                   </td>
                   <td className="px-3 py-3 align-top">
                     <p className="font-medium text-navy-900 dark:text-[#F1F5F9]">
-                      {r.subject?.name || "—"}
+                      {r.subject?.name ? translateSubjectName(r.subject.name, dict) : "—"}
                     </p>
                     <p className="text-xs text-slate-600 dark:text-[#A1AAB8]">
-                      Unit{" "}
+                      {dict.common.unit}{" "}
                       {r.unit?.unit_number != null
                         ? String(r.unit.unit_number).padStart(2, "0")
                         : "—"}
@@ -347,14 +438,18 @@ export default function AdminPracticeRequestsPage() {
                       {ageMs !== null && deadline && (
                         <>
                           <p className="text-slate-600 dark:text-[#A1AAB8]">
-                            Pending {formatElapsedDuration(ageMs)}
+                            {t("admin.practiceReqPendingAge", {
+                              duration: formatElapsedDuration(ageMs),
+                            })}
                           </p>
                           <p>
-                            Deadline {formatColomboDateTime(deadline.getTime())}
+                            {t("admin.practiceReqDeadline", {
+                              date: formatColomboDateTime(deadline.getTime()),
+                            })}
                           </p>
                           {overdue && (
                             <Badge className="bg-red-600 text-white">
-                              Overdue · over 72 hours
+                              {dict.admin.practiceReqOverdue}
                             </Badge>
                           )}
                         </>
@@ -371,7 +466,7 @@ export default function AdminPracticeRequestsPage() {
                         onClick={() => setDetail(r)}
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        View
+                        {dict.common.view}
                       </Button>
                       {r.status === "pending" && (
                         <>
@@ -384,7 +479,7 @@ export default function AdminPracticeRequestsPage() {
                             }
                           >
                             <Check className="h-3.5 w-3.5" />
-                            Approve
+                            {dict.admin.practiceReqApprove}
                           </Button>
                           <Button
                             size="sm"
@@ -396,7 +491,7 @@ export default function AdminPracticeRequestsPage() {
                             }
                           >
                             <X className="h-3.5 w-3.5" />
-                            Reject
+                            {dict.admin.practiceReqReject}
                           </Button>
                         </>
                       )}
@@ -407,14 +502,15 @@ export default function AdminPracticeRequestsPage() {
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Detail dialog */}
       <Dialog
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
-        title="Request details"
+        title={dict.admin.practiceReqDetailTitle}
         maxWidth="max-w-lg"
       >
         {detail && (
@@ -422,14 +518,14 @@ export default function AdminPracticeRequestsPage() {
             <div className="flex items-center gap-2">
               {statusBadge(detail.status)}
               <span className="text-xs text-slate-500">
-                {formatColomboDateTime(detail.requested_at)} · Asia/Colombo
+                {formatColomboDateTime(detail.requested_at)} · {dict.common.slTime}
               </span>
             </div>
             {detail.status === "pending" && now !== null && (
               <div className="rounded-lg border border-slate-200 dark:border-[#293140] p-3 text-xs">
                 {(() => {
                   const ageMs = getRequestAge(detail.requested_at, now);
-                  if (ageMs === null) return <p>Pending duration unavailable.</p>;
+                  if (ageMs === null) return null;
                   const deadline = new Date(
                     new Date(detail.requested_at).getTime() +
                       RESPONSE_WINDOW_MS
@@ -437,15 +533,19 @@ export default function AdminPracticeRequestsPage() {
                   const overdue = ageMs > RESPONSE_WINDOW_MS;
                   return (
                     <div className="space-y-1">
-                      <p>Pending for {formatElapsedDuration(ageMs)}</p>
                       <p>
-                        72-hour response deadline:{" "}
-                        {formatColomboDateTime(deadline.getTime())} ·
-                        Asia/Colombo
+                        {t("admin.practiceReqPendingAge", {
+                          duration: formatElapsedDuration(ageMs),
+                        })}
+                      </p>
+                      <p>
+                        {t("admin.practiceReqDeadline", {
+                          date: formatColomboDateTime(deadline.getTime()),
+                        })}
                       </p>
                       {overdue && (
                         <Badge className="bg-red-600 text-white">
-                          Overdue · over 72 hours
+                          {dict.admin.practiceReqOverdue}
                         </Badge>
                       )}
                     </div>
@@ -455,25 +555,28 @@ export default function AdminPracticeRequestsPage() {
             )}
             <div className="rounded-xl border border-slate-200 dark:border-[#293140] p-3 space-y-1.5">
               <p>
-                <span className="text-slate-500">Student:</span>{" "}
+                <span className="text-slate-500">{dict.admin.practiceReqColStudent}:</span>{" "}
                 <strong>{detail.student?.full_name}</strong>
               </p>
               <p>
-                <span className="text-slate-500">Email:</span>{" "}
+                <span className="text-slate-500">{dict.studentDashboard.email}:</span>{" "}
                 {detail.student?.email}
               </p>
               <p>
-                <span className="text-slate-500">Student ID:</span>{" "}
+                <span className="text-slate-500">ID:</span>{" "}
                 <span className="font-mono text-xs">
                   {detail.student?.id || detail.student_id}
                 </span>
               </p>
               <p>
-                <span className="text-slate-500">Subject:</span>{" "}
-                {detail.subject?.name}
+                <span className="text-slate-500">{dict.admin.selectSubject}:</span>{" "}
+                {detail.subject?.name
+                  ? translateSubjectName(detail.subject.name, dict)
+                  : "—"}
               </p>
               <p>
-                <span className="text-slate-500">Unit:</span> Unit{" "}
+                <span className="text-slate-500">{dict.common.unit}:</span>{" "}
+                {dict.common.unit}{" "}
                 {detail.unit?.unit_number != null
                   ? String(detail.unit.unit_number).padStart(2, "0")
                   : "—"}
@@ -482,13 +585,13 @@ export default function AdminPracticeRequestsPage() {
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Reason
+                {dict.admin.practiceReqColReason}
               </p>
               <p className="rounded-xl bg-slate-50 dark:bg-[#11141B] border border-slate-200 dark:border-[#293140] p-3 text-slate-700 dark:text-[#A1AAB8]">
                 {detail.reason ||
                   (detail.admin_note?.startsWith("Student reason:")
                     ? detail.admin_note.replace(/^Student reason:\s*/, "")
-                    : "No reason provided.")}
+                    : dict.admin.practiceReqNoReason)}
               </p>
             </div>
             {detail.status === "pending" && (
@@ -499,14 +602,14 @@ export default function AdminPracticeRequestsPage() {
                     setConfirm({ request: detail, action: "rejected" })
                   }
                 >
-                  Reject
+                  {dict.admin.practiceReqReject}
                 </Button>
                 <Button
                   onClick={() =>
                     setConfirm({ request: detail, action: "approved" })
                   }
                 >
-                  Approve access
+                  {dict.admin.practiceReqApproveBtn}
                 </Button>
               </div>
             )}
@@ -520,19 +623,19 @@ export default function AdminPracticeRequestsPage() {
         onClose={() => setConfirm(null)}
         title={
           confirm?.action === "approved"
-            ? "Approve access request?"
-            : "Reject access request?"
+            ? dict.admin.practiceReqApproveTitle
+            : dict.admin.practiceReqRejectTitle
         }
         description={
           confirm?.action === "approved"
-            ? "This grants the student immediate additional practice access to the requested unit."
-            : "The student will see this request as Rejected and may submit a new request later."
+            ? dict.admin.practiceReqApproveDesc
+            : dict.admin.practiceReqRejectDesc
         }
       >
         {confirm && (
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirm(null)}>
-              Cancel
+              {dict.common.cancel}
             </Button>
             <Button
               disabled={actingId === confirm.request.id}

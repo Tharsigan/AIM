@@ -29,6 +29,7 @@ import { ChartSkeleton, DashboardSkeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/i18n/provider";
 import { translateSubjectName } from "@/i18n/utils";
 import { formatDateTime } from "@/lib/utils";
+import { fetchStudentDashboard } from "@/lib/student-dashboard-client";
 
 const WeeklyPerformanceChart = dynamic(
   () =>
@@ -136,17 +137,14 @@ export default function StudentOverviewPage() {
     inFlightRef.current = true;
     if (isRefresh) setRefreshing(true);
     try {
-      const res = await fetch("/api/student/dashboard", { cache: "no-store" });
-      const d = await res.json();
-      if (!res.ok || d.error) {
-        setErrorMsg(d.error || "Unable to load dashboard data.");
-        return;
-      }
+      const d = await fetchStudentDashboard<DashboardData>({ force });
       lastFetchRef.current = Date.now();
       setErrorMsg(null);
       setData(d);
-    } catch {
-      setErrorMsg("Network error while loading dashboard data.");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Network error while loading dashboard data."
+      );
     } finally {
       inFlightRef.current = false;
       setLoading(false);
@@ -200,31 +198,31 @@ export default function StudentOverviewPage() {
       <WeekdayInactivityWarning />
       <PendingAccessRequestPopup />
       {/* Welcome Banner */}
-      <div className="rounded-2xl bg-navy-900 text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-navy-900 text-white p-5 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-wider text-navy-200 font-semibold">
             {dict.nav.studentDashboard}
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold mt-1">
+          <h1 className="text-xl sm:text-3xl font-bold mt-1">
             {t("studentDashboard.welcome", { name: data.profile.full_name || "Student" })}
           </h1>
           <p className="text-sm text-navy-200 mt-1">
             {dict.studentDashboard.subtitle}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           <Button
             variant="outline"
             size="sm"
             onClick={() => loadDashboard(true, true)}
             disabled={refreshing}
-            className="bg-navy-800 border-navy-700 text-white hover:bg-navy-700"
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] bg-navy-800 border-navy-700 text-white hover:bg-navy-700"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {dict.studentDashboard.refreshBtn}
           </Button>
-          <Link href="/dashboard/daily-mcqs">
-            <Button className="bg-white text-navy-950 hover:bg-slate-100">
+          <Link href="/dashboard/daily-mcqs" className="w-full sm:w-auto">
+            <Button className="w-full sm:w-auto bg-white text-navy-950 hover:bg-slate-100">
               {dict.studentDashboard.goToPractice}
               <ArrowRight className="h-4 w-4" />
             </Button>

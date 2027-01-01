@@ -21,6 +21,7 @@ const notoSansTamil = localFont({
   weight: "100 900",
   variable: "--font-noto-tamil",
   display: "swap",
+  preload: false,
   fallback: ["system-ui", "-apple-system", "sans-serif"],
 });
 
@@ -63,6 +64,13 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`${inter.variable} ${notoSansTamil.variable}`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var l=localStorage.getItem('aim_locale');if(!l){var m=document.cookie.match(/(?:^|; )aim_locale=([^;]+)/);l=m?m[1]:null;}if(l==='ta'||l==='en'){document.documentElement.lang=l;}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="flex flex-col min-h-screen bg-slate-50 dark:bg-[#0B0D12] font-sans antialiased text-navy-900 dark:text-[#F1F5F9]">
         <ThemeProvider>
           <LanguageProvider>

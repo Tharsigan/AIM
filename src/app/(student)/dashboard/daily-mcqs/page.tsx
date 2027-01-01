@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AuthPromptDialog } from "@/components/auth/AuthPromptDialog";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/i18n/provider";
+import { translateSubjectName } from "@/i18n/utils";
 import { formatDateTime } from "@/lib/utils";
 import { invalidateStudentDashboardCache } from "@/lib/student-dashboard-client";
 import {
@@ -172,7 +173,7 @@ const pdfNoticeContent: Record<
 };
 
 export default function DailyPapersPage() {
-  const { dict } = useI18n();
+  const { dict, t } = useI18n();
   const { toast } = useToast();
   const [subject, setSubject] = useState<"physics" | "chemistry">("physics");
   const [data, setData] = useState<DailyPayload | null>(null);
@@ -574,21 +575,18 @@ export default function DailyPapersPage() {
   }
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+    <div className="space-y-4 sm:space-y-5 pb-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wider text-navy-500 font-semibold">
-            Daily Questions
+            {dict.studentDashboard.dailyEyebrow}
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-navy-900 dark:text-[#F1F5F9] tracking-tight">
-            {data.subject.name} — Daily Papers
+            {translateSubjectName(data.subject.slug || data.subject.name, dict)}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-[#A1AAB8] mt-1">
-            One Physics + one Chemistry paper each day (Asia/Colombo), tracked
-            separately. Weekends are optional. Answers unlock at 8:00 AM the
-            next calendar day.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1AAB8] mt-0.5">
+            {dict.studentDashboard.dailySubtitle} · {data.sl_display_date}
           </p>
-          <p className="text-xs text-slate-500 mt-1">{data.sl_display_date}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -620,9 +618,9 @@ export default function DailyPapersPage() {
 
       {/* Dual-subject daily completion */}
       {data.authenticated && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-[#293140] dark:bg-[#171B24]">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs dark:border-[#293140] dark:bg-[#171B24]">
           <span className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
-            Today:
+            {dict.studentDashboard.dailyTodayLabel}
           </span>
           <Badge
             variant="outline"
@@ -632,8 +630,10 @@ export default function DailyPapersPage() {
                 : ""
             }
           >
-            Physics{" "}
-            {data.today_by_subject?.physics?.attempted ? "done" : "pending"}
+            {dict.common.physics}:{" "}
+            {data.today_by_subject?.physics?.attempted
+              ? dict.studentDashboard.dailyDone
+              : dict.studentDashboard.dailyPending}
           </Badge>
           <Badge
             variant="outline"
@@ -643,29 +643,26 @@ export default function DailyPapersPage() {
                 : ""
             }
           >
-            Chemistry{" "}
-            {data.today_by_subject?.chemistry?.attempted ? "done" : "pending"}
+            {dict.common.chemistry}:{" "}
+            {data.today_by_subject?.chemistry?.attempted
+              ? dict.studentDashboard.dailyDone
+              : dict.studentDashboard.dailyPending}
           </Badge>
           {data.day_activity_complete ? (
             <span className="text-emerald-700 dark:text-emerald-300 font-medium">
-              Day complete
+              · {dict.studentDashboard.dailyDayComplete}
             </span>
-          ) : (
-            <span className="text-slate-500">
-              Finish both subjects to complete today’s activity
-            </span>
-          )}
+          ) : null}
         </div>
       )}
 
       {!data.authenticated && (
-        <Card className="p-4 border-amber-200 bg-amber-50 dark:bg-[#1D2330]">
+        <Card className="p-4 border-amber-200 bg-amber-50 dark:bg-[#1D2330] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm text-amber-900 dark:text-amber-200">
-            Sign in as a student to start Daily Papers, submit scores, and unlock
-            answers.
+            {dict.studentDashboard.dailySignInPrompt}
           </p>
-          <Button size="sm" className="mt-2" onClick={() => setAuthOpen(true)}>
-            Sign in
+          <Button size="sm" className="w-full sm:w-auto shrink-0" onClick={() => setAuthOpen(true)}>
+            {dict.auth.signIn}
           </Button>
         </Card>
       )}
@@ -674,12 +671,13 @@ export default function DailyPapersPage() {
       {data.authenticated && data.needs_onboarding && (
         <Card className="p-5 border-navy-200">
           <CardHeader className="p-0 pb-3">
-            <CardTitle className="text-lg">Choose your starting unit</CardTitle>
+            <CardTitle className="text-lg">
+              {dict.studentDashboard.dailyChooseUnitTitle}
+            </CardTitle>
             <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
-              Begin from any {data.subject.name} unit that has study materials
-              uploaded. Complete each unit to unlock the next; units outside
-              that progression require admin approval. This choice cannot be
-              changed later.
+              {t("studentDashboard.dailyChooseUnitDesc", {
+                subject: translateSubjectName(data.subject.slug || data.subject.name, dict),
+              })}
             </p>
           </CardHeader>
           <CardContent className="p-0 space-y-3">
@@ -696,7 +694,7 @@ export default function DailyPapersPage() {
                   }`}
                 >
                   <p className="text-sm font-semibold text-navy-900 dark:text-[#F1F5F9]">
-                    Unit {String(u.unit_number).padStart(2, "0")}
+                    {dict.common.unit} {String(u.unit_number).padStart(2, "0")}
                   </p>
                   <p className="text-xs text-slate-600 dark:text-[#A1AAB8]">
                     {u.title}
@@ -706,8 +704,7 @@ export default function DailyPapersPage() {
             </div>
             {(data.units_with_content || []).length === 0 && (
               <p className="text-sm text-amber-700 dark:text-amber-300">
-                No units with uploaded content yet. Check back after Google Drive
-                sync.
+                {dict.studentDashboard.dailyNoContentUnits}
               </p>
             )}
             <Button
@@ -721,7 +718,7 @@ export default function DailyPapersPage() {
               {savingOnboard ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : null}
-              Start from selected unit
+              {dict.studentDashboard.dailyStartUnitBtn}
             </Button>
           </CardContent>
         </Card>
@@ -729,28 +726,27 @@ export default function DailyPapersPage() {
 
       {data.progression && (
         <p className="text-xs text-slate-500">
-          Starting unit: Unit{" "}
+          {dict.studentDashboard.dailyStartingUnit}: {dict.common.unit}{" "}
           {data.progression.starting_unit?.unit_number ?? "—"} —{" "}
-          {data.progression.starting_unit?.title ?? "saved"}
-          {data.weekend_optional &&
-            " · Weekend (optional — does not count toward missed days)"}
-          {data.attempted_today && " · Today’s paper submitted"}
+          {data.progression.starting_unit?.title ?? ""}
+          {data.weekend_optional && ` · ${dict.studentDashboard.dailyWeekendOptional}`}
+          {data.attempted_today && ` · ${dict.studentDashboard.dailyTodaySubmitted}`}
         </p>
       )}
 
       {/* Tabs: Daily Questions | Daily Answers | Completed Papers */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-[#293140] pb-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 dark:border-[#293140] pb-2">
         {(
           [
-            ["questions", "Daily Questions", null as number | null],
+            ["questions", dict.studentDashboard.dailyTabQuestions, null as number | null],
             [
               "answers",
-              "Daily Answers",
+              dict.studentDashboard.dailyTabAnswers,
               unlockedAnswers.length > 0 ? unlockedAnswers.length : null,
             ],
             [
               "completed",
-              "Completed Papers",
+              dict.studentDashboard.dailyTabCompleted,
               completedQuestions.length > 0 ? completedQuestions.length : null,
             ],
           ] as const
@@ -759,6 +755,7 @@ export default function DailyPapersPage() {
             key={key}
             size="sm"
             variant={mainTab === key ? "default" : "ghost"}
+            className="shrink-0 whitespace-nowrap"
             onClick={() => setMainTab(key)}
           >
             {label}
@@ -770,10 +767,13 @@ export default function DailyPapersPage() {
       {/* QUESTIONS — unit accordion */}
       {mainTab === "questions" && (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500 dark:text-[#A1AAB8] rounded-lg border border-slate-200 dark:border-[#293140] bg-slate-50 dark:bg-[#11141B] px-3 py-2">
-            {data.content_note ||
-              "Study materials for some units have not been uploaded yet. Available units will automatically appear here once the required materials are uploaded and synchronized from Google Drive."}
-          </p>
+          {(data.unit_groups || []).some(
+            (g) => g.access_state === "no_content" || g.content_available === false
+          ) && (
+            <p className="text-xs text-slate-500 dark:text-[#A1AAB8]">
+              {dict.studentDashboard.dailyContentNotice}
+            </p>
+          )}
           {(data.unit_groups || []).map((group) => {
               const noContent =
                 group.access_state === "no_content" ||
@@ -810,30 +810,33 @@ export default function DailyPapersPage() {
                         )}
                         <div className="min-w-0">
                           <p className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
-                            UNIT {String(group.unit_number).padStart(2, "0")} —{" "}
+                            {dict.common.unit} {String(group.unit_number).padStart(2, "0")} —{" "}
                             {group.title}
                           </p>
                           <p className="text-xs text-slate-500">
                             {noContent
-                              ? "Content Not Available Yet"
-                              : `${group.completed_count}/${group.total_count} completed`}
+                              ? dict.studentDashboard.dailyContentNotAvailable
+                              : t("studentDashboard.dailyCompletedCount", {
+                                  done: group.completed_count,
+                                  total: group.total_count,
+                                })}
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-start sm:justify-end pl-6 sm:pl-0">
                       {noContent && (
                         <Badge variant="outline" className="text-[10px]">
-                          Not uploaded
+                          {dict.studentDashboard.dailyNotUploaded}
                         </Badge>
                       )}
                       {!noContent && group.is_authorized && (
                         <Badge className="bg-navy-900 text-white text-[10px]">
-                          Accessible
+                          {dict.studentDashboard.dailyAccessible}
                         </Badge>
                       )}
                       {!noContent && group.has_practice_access && (
                         <Badge className="bg-emerald-600 text-white text-[10px]">
-                          Approved
+                          {dict.admin.practiceReqFilterApproved}
                         </Badge>
                       )}
                       {!noContent && group.access_state === "pending" && (
@@ -841,7 +844,7 @@ export default function DailyPapersPage() {
                           variant="outline"
                           className="border-amber-400 text-amber-700 dark:text-amber-300"
                         >
-                          Pending
+                          {dict.admin.practiceReqFilterPending}
                         </Badge>
                       )}
                       {!noContent &&
@@ -851,7 +854,7 @@ export default function DailyPapersPage() {
                             variant="outline"
                             className="border-red-300 text-red-700 dark:text-red-300"
                           >
-                            Rejected
+                            {dict.admin.practiceReqFilterRejected}
                           </Badge>
                         )}
                       </div>
@@ -968,7 +971,7 @@ export default function DailyPapersPage() {
 
           {(data.unit_groups || []).every((g) => g.total_count === 0) && (
             <Card className="p-8 text-center text-slate-500">
-              No published question papers for this subject yet.
+              {dict.studentDashboard.dailyQuestionsEmpty}
             </Card>
           )}
         </div>
@@ -977,15 +980,12 @@ export default function DailyPapersPage() {
       {/* DAILY ANSWERS — unlocked + locked answer list */}
       {mainTab === "answers" && (
         <div className="space-y-3">
-          <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
-            Answers for normally progressed papers unlock at 8:00 AM
-            (Asia/Colombo) the day after submission. Admin-approved units
-            include their published answers immediately.
+          <p className="text-xs text-slate-600 dark:text-[#A1AAB8]">
+            {dict.studentDashboard.dailyAnswersNotice}
           </p>
           {answerGroups.length === 0 ? (
             <Card className="p-8 text-center text-slate-500">
-              No answers are available yet. Submit a Daily Paper or wait for
-              access to an approved unit.
+              {dict.studentDashboard.dailyAnswersEmpty}
             </Card>
           ) : (
             answerGroups.map((group) => (

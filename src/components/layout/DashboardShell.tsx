@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, X, ExternalLink, MessageCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -71,12 +72,12 @@ const SidebarContent = React.memo(function SidebarContent({
     <div className="flex flex-col h-full bg-navy-950 text-white">
       <div className="p-5 border-b border-navy-800 flex items-center justify-between gap-2">
         <Link href="/" className="flex items-center gap-2.5 min-w-0">
-          <img
-            src="/brand/aim-logo.svg"
+          <Image
+            src="/brand/aim-logo.png"
             alt="AIM Logo"
             width={36}
             height={36}
-            decoding="async"
+            priority
             className="h-9 w-9 shrink-0 rounded-full object-contain bg-white p-0.5"
           />
           <div className="leading-tight min-w-0">

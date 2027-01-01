@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Atom,
@@ -119,12 +120,12 @@ export function Navbar({ whatsappUrl }: { whatsappUrl: string }) {
       <div className="container mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 px-3 sm:px-6">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group min-w-0">
-          <img
-            src="/brand/aim-logo.svg"
+          <Image
+            src="/brand/aim-logo.png"
             alt="AIM Logo"
             width={40}
             height={40}
-            decoding="async"
+            priority
             className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full object-contain bg-white border border-slate-200 dark:border-[#293140] p-0.5 shadow-sm group-hover:scale-105 transition-transform"
           />
           <div className="leading-tight min-w-0">

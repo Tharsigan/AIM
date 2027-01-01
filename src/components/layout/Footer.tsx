@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Atom, Mail, Phone, Youtube, MessageCircle } from "lucide-react";
 import type { WebsiteSettings } from "@/types/database";
@@ -21,12 +22,11 @@ export function Footer({ settings }: { settings: WebsiteSettings }) {
           {/* Brand */}
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <img
-                src="/brand/aim-logo.svg"
+              <Image
+                src="/brand/aim-logo.png"
                 alt="AIM Logo"
                 width={40}
                 height={40}
-                decoding="async"
                 className="h-10 w-10 rounded-full object-contain bg-white p-0.5"
               />
               <div>

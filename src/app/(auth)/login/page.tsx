@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { Atom, LogIn, AlertCircle, Loader2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -139,11 +140,12 @@ function LoginForm() {
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-3 sm:px-4 py-6 sm:py-12 bg-slate-50 dark:bg-[#0B0D12] subtle-grid">
       <Card className="w-full max-w-md shadow-lg border-slate-200 dark:border-[#293140]">
         <CardHeader className="text-center space-y-2">
-          <img
-            src="/brand/aim-logo.svg"
+          <Image
+            src="/brand/aim-logo.png"
             alt="AIM Logo"
             width={64}
             height={64}
+            priority
             className="mx-auto h-16 w-16 rounded-full object-contain bg-white border border-slate-200 dark:border-[#293140] p-1 shadow-sm"
           />
           <CardTitle className="text-2xl font-bold">{dict.auth.loginTitle}</CardTitle>

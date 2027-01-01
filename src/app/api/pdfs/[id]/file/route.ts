@@ -13,6 +13,31 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+type PdfAccessState =
+  | "locked"
+  | "answer-locked"
+  | "preparing"
+  | "unavailable"
+  | "error";
+
+function pdfAccessError(
+  message: string,
+  status: number,
+  state: PdfAccessState,
+  detail?: string
+) {
+  return NextResponse.json(
+    { error: message, ...(detail ? { detail } : {}) },
+    {
+      status,
+      headers: {
+        "Cache-Control": "private, no-store",
+        "X-Pdf-Access-State": state,
+      },
+    }
+  );
+}
+
 /**
  * Authenticated PDF stream proxy with strict progression locks.
  * Students cannot open future / locked Daily Papers via direct URL.
@@ -22,21 +47,21 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   if (!isSupabaseServerConfigured()) {
-    return NextResponse.json({ error: "Not configured." }, { status: 503 });
+    return pdfAccessError("Not configured.", 503, "error");
   }
 
   const session = await getAuthenticatedProfile();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    return pdfAccessError("Unauthorized.", 401, "error");
   }
 
   if (session.profile.status === "suspended") {
-    return NextResponse.json({ error: "Account suspended." }, { status: 403 });
+    return pdfAccessError("Account suspended.", 403, "error");
   }
 
   const { id: pdfId } = await context.params;
   if (!pdfId) {
-    return NextResponse.json({ error: "PDF id required." }, { status: 400 });
+    return pdfAccessError("PDF id required.", 400, "unavailable");
   }
 
   const admin = createAdminClient();
@@ -55,36 +80,45 @@ export async function GET(
     .maybeSingle();
 
   if (error || !pdf) {
-    return NextResponse.json({ error: "PDF not found." }, { status: 404 });
+    return pdfAccessError(
+      error ? "Unable to load this PDF." : "PDF not found.",
+      error ? 500 : 404,
+      error ? "error" : "unavailable",
+      error?.message
+    );
   }
 
   if (!pdf.storage_path) {
-    return NextResponse.json(
-      { error: "PDF file is missing from storage." },
-      { status: 404 }
-    );
+    return pdfAccessError("PDF file is missing from storage.", 404, "unavailable");
   }
 
   if (!isAdmin) {
     if (!isPublishedPdf(pdf, nowMs)) {
-      return NextResponse.json(
-        { error: "This PDF is not available." },
-        { status: 403 }
-      );
+      return pdfAccessError("This PDF is not available.", 403, "unavailable");
     }
 
     const isAnswer = (pdf.pdf_type || "question") === "answer";
 
     if (isAnswer) {
-      const { data: questionPdfs } = await admin
+      const { data: questionPdfs, error: questionPdfsError } = await admin
         .from("pdf_resources")
         .select("*")
         .eq("subject_id", pdf.subject_id)
         .neq("pdf_type", "answer")
         .in("status", ["published", "scheduled"]);
 
+      if (questionPdfsError) {
+        return pdfAccessError(
+          "Unable to verify the answer PDF pairing.",
+          500,
+          "error",
+          questionPdfsError.message
+        );
+      }
+
       const matchedQuestion =
         (questionPdfs || []).find((q) => {
+          if (!isPublishedPdf(q, nowMs)) return false;
           const ans = findAnswerForQuestion(q as typeof pdf, [pdf as typeof pdf]);
           return ans?.id === pdf.id;
         }) || null;
@@ -93,12 +127,17 @@ export async function GET(
         admin,
         session.userId,
         pdf,
-        matchedQuestion?.id || null,
+        matchedQuestion,
         now
       );
 
       if (!access.allowed) {
-        return NextResponse.json({ error: access.reason }, { status: 403 });
+        const state = access.reason.toLowerCase().includes("locked")
+          ? "answer-locked"
+          : access.reason.toLowerCase().includes("wait until")
+            ? "answer-locked"
+            : "preparing";
+        return pdfAccessError(access.reason, 403, state);
       }
     } else {
       const access = await canStudentAccessQuestionPdf(
@@ -109,7 +148,12 @@ export async function GET(
       );
 
       if (!access.allowed) {
-        return NextResponse.json({ error: access.reason }, { status: 403 });
+        const state =
+          access.reason.toLowerCase().includes("locked") ||
+          access.reason.toLowerCase().includes("previous daily papers")
+            ? "locked"
+            : "unavailable";
+        return pdfAccessError(access.reason, 403, state);
       }
     }
   }
@@ -119,12 +163,11 @@ export async function GET(
     .download(pdf.storage_path);
 
   if (dlErr || !blob) {
-    return NextResponse.json(
-      {
-        error:
-          "Unable to load PDF from storage. The file may be missing or the sync is incomplete.",
-      },
-      { status: 502 }
+    return pdfAccessError(
+      "Unable to load PDF from storage. The file may be missing or the sync is incomplete.",
+      502,
+      "error",
+      dlErr?.message
     );
   }
 

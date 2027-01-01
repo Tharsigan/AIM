@@ -24,13 +24,35 @@ export async function POST() {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "Email verification is unavailable because server-side Supabase configuration is incomplete.",
+      },
+      { status: 503 }
+    );
+  }
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count } = await admin
+  const { count, error: countError } = await admin
     .from("clear_data_challenges")
     .select("id", { count: "exact", head: true })
     .eq("student_id", session.userId)
     .gte("created_at", since);
+
+  if (countError) {
+    return NextResponse.json(
+      {
+        error: countError.message.includes("clear_data_challenges")
+          ? "Database migration required. Run supabase/migrations/010_dual_subject_daily_and_clear_data.sql."
+          : "Could not check the verification email rate limit. Please retry.",
+      },
+      { status: 503 }
+    );
+  }
 
   if ((count || 0) >= getMaxSendsPerHour()) {
     return NextResponse.json(
@@ -39,6 +61,20 @@ export async function POST() {
           "Too many verification emails requested. Please wait up to an hour and try again.",
       },
       { status: 429 }
+    );
+  }
+
+  const { error: invalidateError } = await admin
+    .from("clear_data_challenges")
+    .update({ consumed_at: new Date().toISOString() })
+    .eq("student_id", session.userId)
+    .eq("purpose", "clear_learning_data")
+    .is("consumed_at", null);
+
+  if (invalidateError) {
+    return NextResponse.json(
+      { error: "Could not prepare a new verification code. Please retry." },
+      { status: 503 }
     );
   }
 

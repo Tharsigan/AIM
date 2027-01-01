@@ -7,7 +7,10 @@ import {
 import {
   findAnswerForQuestion,
   firstIncompletePaper,
+  getAnswerStatus,
   getAuthorizedUnitIds,
+  getSequentiallyAuthorizedUnitIds,
+  isAnswerUnlockTimeReached,
   isNextPaperUnlocked,
   isPublishedPdf,
   nextUnlockAt,
@@ -50,22 +53,35 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Subject not found." }, { status: 404 });
   }
 
-  const [{ data: subjects }, { data: units }, { data: allPdfs }] =
-    await Promise.all([
-      admin.from("subjects").select("*").order("name"),
-      admin
-        .from("units")
-        .select("*")
-        .eq("subject_id", subject.id)
-        .order("unit_number"),
-      admin
-        .from("pdf_resources")
-        .select("*, subject:subjects(id, name, slug), unit:units(id, unit_number, title)")
-        .eq("subject_id", subject.id)
-        .in("status", ["published", "scheduled"])
-        .order("set_order", { ascending: true, nullsFirst: false })
-        .order("created_at", { ascending: true }),
-    ]);
+  const [
+    { data: subjects },
+    { data: units },
+    { data: allPdfs, error: pdfsError },
+  ] = await Promise.all([
+    admin.from("subjects").select("*").order("name"),
+    admin
+      .from("units")
+      .select("*")
+      .eq("subject_id", subject.id)
+      .order("unit_number"),
+    admin
+      .from("pdf_resources")
+      .select("*, subject:subjects(id, name, slug), unit:units(id, unit_number, title)")
+      .eq("subject_id", subject.id)
+      .in("status", ["published", "scheduled"])
+      .order("set_order", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true }),
+  ]);
+
+  if (pdfsError) {
+    return NextResponse.json(
+      {
+        error: "Unable to load published Daily Paper PDFs.",
+        detail: pdfsError.message,
+      },
+      { status: 500 }
+    );
+  }
 
   const unitsById = new Map<string, Unit>();
   for (const u of units || []) unitsById.set(u.id, u as Unit);
@@ -124,7 +140,7 @@ export async function GET(req: Request) {
   if (session) {
     const [
       { data: prog },
-      { data: subs },
+      { data: subs, error: submissionsError },
       { data: access },
       { data: reqs },
     ] = await Promise.all([
@@ -157,6 +173,16 @@ export async function GET(req: Request) {
         .eq("subject_id", subject.id)
         .order("requested_at", { ascending: false }),
     ]);
+
+    if (submissionsError) {
+      return NextResponse.json(
+        {
+          error: "Unable to load your Daily Paper submissions.",
+          detail: submissionsError.message,
+        },
+        { status: 500 }
+      );
+    }
 
     progression = prog;
     submissions = (subs || []) as typeof submissions;
@@ -196,17 +222,25 @@ export async function GET(req: Request) {
     ? unitsById.get(progression.starting_unit_id) || null
     : null;
 
+  const progressionUnitIds = getSequentiallyAuthorizedUnitIds({
+    units: (units || []) as Unit[],
+    startingUnit,
+    questionPdfs: sortedQuestions,
+    completedPdfIds: completedIds,
+  });
   const authorizedUnitIds = getAuthorizedUnitIds({
     units: (units || []) as Unit[],
     startingUnit,
     approvedAccessUnitIds: practiceAccessUnitIds,
+    questionPdfs: sortedQuestions,
+    completedPdfIds: completedIds,
   });
 
-  // Daily sequence only includes units the student is authorized to work in.
-  // Earlier units (<= starting) stay included; forward units need approval.
+  // Approved practice units remain directly accessible without changing the
+  // normal Daily Paper sequence or its next-paper completion order.
   const sequence =
     startingUnit != null
-      ? papersInAuthorizedUnits(sortedQuestions, authorizedUnitIds)
+      ? papersInAuthorizedUnits(sortedQuestions, progressionUnitIds)
       : [];
 
   const nextPaper = firstIncompletePaper(sequence, completedIds);
@@ -221,7 +255,7 @@ export async function GET(req: Request) {
     const sub = submissionByPdf.get(pdf.id) || null;
     const answer = findAnswerForQuestion(pdf, answerPdfs);
     const unlocked = Boolean(
-      sub && nowMs >= new Date(sub.answers_unlock_at).getTime()
+      sub && isAnswerUnlockTimeReached(sub, now)
     );
 
     let availability_status:
@@ -256,20 +290,17 @@ export async function GET(req: Request) {
       lock_reason = "Complete previous papers in order first.";
     }
 
-    let answer_status: "locked" | "unlocked" | "preparing" | "none" = "none";
-    if (!answer) {
-      answer_status = sub ? "preparing" : "none";
-    } else if (!sub) {
-      answer_status = "locked";
-    } else if (unlocked) {
-      answer_status = "unlocked";
-    } else {
-      answer_status = "locked";
-    }
+    const answer_status = getAnswerStatus(answer, sub, now);
+    const answerAvailable = Boolean(
+      answer &&
+        session &&
+        (answer_status === "available" ||
+          (pdf.unit_id && practiceAccessUnitIds.has(pdf.unit_id)))
+    );
 
-    // Never expose answer download URL when locked
+    // Do not expose answer metadata or a URL until the answer is accessible.
     const answerPayload =
-      answer && answer_status === "unlocked"
+      answer && answerAvailable
         ? {
             id: answer.id,
             title: answer.title,
@@ -277,15 +308,15 @@ export async function GET(req: Request) {
             unit_id: answer.unit_id,
             set_order: answer.set_order,
           }
-        : answer
-          ? {
-              id: answer.id,
-              title: answer.title,
-              file_url: null,
-              unit_id: answer.unit_id,
-              set_order: answer.set_order,
-            }
-          : null;
+        : null;
+    const visibleAnswerStatus =
+      session && sub
+        ? answerAvailable
+          ? "available"
+          : answer_status
+        : answerAvailable
+          ? "available"
+          : "none";
 
     return {
       id: pdf.id,
@@ -309,7 +340,14 @@ export async function GET(req: Request) {
       availability_status,
       lock_reason,
       is_next: nextPaper?.id === pdf.id,
-      answer_status,
+      previous_paper:
+        session && idx > 0
+          ? {
+              id: sequence[idx - 1].id,
+              title: sequence[idx - 1].title,
+            }
+          : null,
+      answer_status: visibleAnswerStatus,
       answer_unlock_at: sub?.answers_unlock_at || null,
       answer: answerPayload,
       submission: sub
@@ -363,7 +401,7 @@ export async function GET(req: Request) {
       if (existing) {
         return {
           ...existing,
-          practice_access: isAuthorized || hasApprovedAccess,
+          practice_access: hasApprovedAccess,
         };
       }
 
@@ -371,15 +409,22 @@ export async function GET(req: Request) {
       const sub = submissionByPdf.get(pdf.id) || null;
       const answer = findAnswerForQuestion(pdf, answerPdfs);
       const unlocked = Boolean(
-        sub && nowMs >= new Date(sub.answers_unlock_at).getTime()
+        sub && isAnswerUnlockTimeReached(sub, now)
       );
-      let answer_status: "locked" | "unlocked" | "preparing" | "none" = "none";
-      if (!answer) answer_status = sub ? "preparing" : "none";
-      else if (!sub) answer_status = "locked";
-      else if (unlocked) answer_status = "unlocked";
-      else answer_status = "locked";
+      const answerAvailable = Boolean(
+        answer &&
+          session &&
+          (hasApprovedAccess ||
+            (sub && getAnswerStatus(answer, sub, now) === "available"))
+      );
+      const answer_status =
+        answerAvailable
+          ? "available"
+          : session && sub
+            ? getAnswerStatus(answer, sub, now)
+            : "none";
 
-      const canOpen = Boolean(session && sub);
+      const canOpen = Boolean(session && (sub || hasApprovedAccess));
       return {
         id: pdf.id,
         global_order: idx + 1,
@@ -399,7 +444,7 @@ export async function GET(req: Request) {
           | "locked"
           | "pending_onboarding"
           | "awaiting_next_day",
-        lock_reason: sub
+        lock_reason: sub || hasApprovedAccess
           ? null
           : accessState === "request_access"
             ? "Request admin access to start this unit."
@@ -412,7 +457,7 @@ export async function GET(req: Request) {
         answer_status,
         answer_unlock_at: sub?.answers_unlock_at || null,
         answer:
-          answer && answer_status === "unlocked"
+          answer && answerAvailable
             ? {
                 id: answer.id,
                 title: answer.title,
@@ -420,15 +465,7 @@ export async function GET(req: Request) {
                 unit_id: answer.unit_id,
                 set_order: answer.set_order,
               }
-            : answer
-              ? {
-                  id: answer.id,
-                  title: answer.title,
-                  file_url: null,
-                  unit_id: answer.unit_id,
-                  set_order: answer.set_order,
-                }
-              : null,
+            : null,
         submission: sub
           ? {
               id: sub.id,
@@ -440,7 +477,7 @@ export async function GET(req: Request) {
               unlocked,
             }
           : null,
-        practice_access: isAuthorized || hasApprovedAccess,
+        practice_access: hasApprovedAccess,
       };
     });
 

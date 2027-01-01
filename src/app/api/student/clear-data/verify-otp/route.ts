@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 
   if (challenge.consumed_at) {
     return NextResponse.json(
-      { error: "This code has already been used." },
+      { error: "This code is no longer active. Request a new one." },
       { status: 409 }
     );
   }

@@ -7,6 +7,7 @@ import {
   calculateBestWorkingDayStreak,
   firstIncompletePaper,
   getAuthorizedUnitIds,
+  getSequentiallyAuthorizedUnitIds,
   isNextPaperUnlocked,
   isPublishedPdf,
   papersInAuthorizedUnits,
@@ -234,10 +235,21 @@ export async function POST(req: Request) {
     const approvedAccessUnitIds = new Set(
       (accessRows || []).map((a) => a.unit_id as string)
     );
+    const completedIds = new Set(
+      (allSubs || []).map((s) => s.pdf_id).filter(Boolean) as string[]
+    );
+    const progressionUnitIds = getSequentiallyAuthorizedUnitIds({
+      units: (units || []) as Unit[],
+      startingUnit: startingUnit as Unit,
+      questionPdfs,
+      completedPdfIds: completedIds,
+    });
     const authorizedUnitIds = getAuthorizedUnitIds({
       units: (units || []) as Unit[],
       startingUnit: startingUnit as Unit,
       approvedAccessUnitIds,
+      questionPdfs,
+      completedPdfIds: completedIds,
     });
 
     if (targetPdf.unit_id && !authorizedUnitIds.has(targetPdf.unit_id)) {
@@ -251,11 +263,7 @@ export async function POST(req: Request) {
     }
 
     const sorted = sortQuestionPapers(questionPdfs, unitsById);
-    const sequence = papersInAuthorizedUnits(sorted, authorizedUnitIds);
-
-    const completedIds = new Set(
-      (allSubs || []).map((s) => s.pdf_id).filter(Boolean) as string[]
-    );
+    const sequence = papersInAuthorizedUnits(sorted, progressionUnitIds);
     const next = firstIncompletePaper(sequence, completedIds);
 
     if (!next || next.id !== pdfId) {

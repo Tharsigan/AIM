@@ -1,15 +1,17 @@
 /**
  * Server-side authorization for student PDF access.
  * - Completed submissions: always reopen
- * - Authorized units (≤ starting + approved access): sequential next paper
+ * - Units in normal progression or covered by an approved additional grant
  * - Viewing alone never counts as attempted
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PdfResource, Unit } from "@/types/database";
 import {
+  findAnswerForQuestion,
   firstIncompletePaper,
-  getAuthorizedUnitIds,
+  isAnswerUnlockTimeReached,
+  getSequentiallyAuthorizedUnitIds,
   isNextPaperUnlocked,
   isPublishedPdf,
   papersInAuthorizedUnits,
@@ -92,7 +94,7 @@ export async function canStudentAccessQuestionPdf(
         ),
       admin
         .from("additional_practice_access")
-        .select("unit_id")
+        .select("subject_id, unit_id")
         .eq("student_id", studentId)
         .eq("subject_id", pdf.subject_id),
     ]);
@@ -105,13 +107,27 @@ export async function canStudentAccessQuestionPdf(
     return { allowed: false, reason: "Starting unit is invalid." };
   }
 
-  const approvedAccessUnitIds = new Set(
-    (accessRows || []).map((a) => a.unit_id as string)
+  if (
+    pdf.unit_id &&
+    (accessRows || []).some(
+      (grant) =>
+        grant.subject_id === pdf.subject_id && grant.unit_id === pdf.unit_id
+    )
+  ) {
+    return { allowed: true, reason: "approved_additional_practice_access" };
+  }
+
+  const completedIds = new Set(
+    (allSubs || []).map((s) => s.pdf_id).filter(Boolean) as string[]
   );
-  const authorizedUnitIds = getAuthorizedUnitIds({
+  const published = (questionPdfs || []).filter((p) =>
+    isPublishedPdf(p, nowMs)
+  ) as PdfResource[];
+  const authorizedUnitIds = getSequentiallyAuthorizedUnitIds({
     units: (units || []) as Unit[],
     startingUnit,
-    approvedAccessUnitIds,
+    questionPdfs: published,
+    completedPdfIds: completedIds,
   });
 
   if (pdf.unit_id && !authorizedUnitIds.has(pdf.unit_id)) {
@@ -121,9 +137,6 @@ export async function canStudentAccessQuestionPdf(
     };
   }
 
-  const published = (questionPdfs || []).filter((p) =>
-    isPublishedPdf(p, nowMs)
-  ) as PdfResource[];
   const sorted = sortQuestionPapers(published, unitsById);
   const sequence = papersInAuthorizedUnits(sorted, authorizedUnitIds);
 
@@ -134,9 +147,6 @@ export async function canStudentAccessQuestionPdf(
     };
   }
 
-  const completedIds = new Set(
-    (allSubs || []).map((s) => s.pdf_id).filter(Boolean) as string[]
-  );
   const next = firstIncompletePaper(sequence, completedIds);
 
   if (!next || next.id !== pdf.id) {
@@ -190,7 +200,7 @@ export async function getAccessibleQuestionPdfIds(
       ),
     admin
       .from("additional_practice_access")
-      .select("unit_id")
+        .select("subject_id, unit_id")
       .eq("student_id", studentId),
     admin
       .from("student_subject_progression")
@@ -210,10 +220,15 @@ export async function getAccessibleQuestionPdfIds(
   for (const id of completedIds) accessible.add(id);
 
   const practiceUnits = new Set(
-    (practiceAccess || []).map((a) => a.unit_id as string)
+    (practiceAccess || []).map(
+      (a) => `${a.subject_id as string}:${a.unit_id as string}`
+    )
   );
   for (const pdf of questionPdfs) {
-    if (pdf.unit_id && practiceUnits.has(pdf.unit_id)) {
+    if (
+      pdf.unit_id &&
+      practiceUnits.has(`${pdf.subject_id}:${pdf.unit_id}`)
+    ) {
       accessible.add(pdf.id);
     }
   }
@@ -235,10 +250,6 @@ export async function getAccessibleQuestionPdfIds(
     bySubject.set(row.subject_id, list);
   }
 
-  const accessUnitIds = new Set(
-    (practiceAccess || []).map((a) => a.unit_id as string)
-  );
-
   for (const [subjectId, rows] of bySubject) {
     const prog = progBySubject.get(subjectId);
     if (!prog) continue;
@@ -248,25 +259,21 @@ export async function getAccessibleQuestionPdfIds(
     const subjectUnits = (units || []).filter(
       (u) => u.subject_id === subjectId
     ) as Unit[];
-    const approvedForSubject = new Set(
-      subjectUnits
-        .filter((u) => accessUnitIds.has(u.id))
-        .map((u) => u.id)
-    );
-    const authorized = getAuthorizedUnitIds({
-      units: subjectUnits,
-      startingUnit,
-      approvedAccessUnitIds: approvedForSubject,
-    });
-
-    const sorted = sortQuestionPapers(rows, unitsById);
-    const sequence = papersInAuthorizedUnits(sorted, authorized);
     const subjectCompleted = new Set(
       (completedSubs || [])
         .filter((s) => s.subject_id === subjectId)
         .map((s) => s.pdf_id)
         .filter(Boolean) as string[]
     );
+    const authorized = getSequentiallyAuthorizedUnitIds({
+      units: subjectUnits,
+      startingUnit,
+      questionPdfs: rows,
+      completedPdfIds: subjectCompleted,
+    });
+
+    const sorted = sortQuestionPapers(rows, unitsById);
+    const sequence = papersInAuthorizedUnits(sorted, authorized);
     for (const p of sequence) {
       if (subjectCompleted.has(p.id)) accessible.add(p.id);
     }
@@ -282,75 +289,116 @@ export async function getAccessibleQuestionPdfIds(
 export async function canStudentAccessAnswerPdf(
   admin: SupabaseClient,
   studentId: string,
-  answerPdf: {
-    id: string;
-    subject_id: string;
-    unit_id: string | null;
-    set_order?: number | null;
-    title?: string;
-  },
-  matchedQuestionId: string | null,
+  answerPdf: Pick<
+    PdfResource,
+    | "id"
+    | "subject_id"
+    | "unit_id"
+    | "pdf_type"
+    | "set_order"
+    | "title"
+    | "status"
+    | "scheduled_publish_at"
+  >,
+  matchedQuestion: Pick<
+    PdfResource,
+    | "id"
+    | "subject_id"
+    | "unit_id"
+    | "pdf_type"
+    | "set_order"
+    | "title"
+    | "status"
+    | "scheduled_publish_at"
+  > | null,
   now: Date = new Date()
 ): Promise<PdfAccessResult> {
   const nowMs = now.getTime();
 
-  if (answerPdf.unit_id) {
-    const { data: practice } = await admin
-      .from("additional_practice_access")
-      .select("id")
-      .eq("student_id", studentId)
-      .eq("unit_id", answerPdf.unit_id)
-      .maybeSingle();
-    if (practice) {
-      return { allowed: true, reason: "additional_practice" };
-    }
-  }
-
-  if (matchedQuestionId) {
-    const { data: sub } = await admin
-      .from("student_submissions")
-      .select("id, answers_unlock_at")
-      .eq("student_id", studentId)
-      .eq("pdf_id", matchedQuestionId)
-      .maybeSingle();
-
-    if (
-      sub?.answers_unlock_at &&
-      nowMs >= new Date(sub.answers_unlock_at).getTime()
-    ) {
-      return { allowed: true, reason: "answer_unlocked" };
-    }
+  if (!matchedQuestion) {
     return {
       allowed: false,
-      reason:
-        "Answer is locked until 8:00 AM Sri Lanka time the day after submission.",
+      reason: "No matching question PDF was found for this answer.",
     };
   }
 
-  // Fallback: any unlocked submission in same unit
-  const { data: subs } = await admin
+  if (answerPdf.pdf_type !== "answer") {
+    return {
+      allowed: false,
+      reason: "The requested PDF is not an answer PDF.",
+    };
+  }
+
+  if (
+    matchedQuestion.pdf_type === "answer" ||
+    matchedQuestion.subject_id !== answerPdf.subject_id ||
+    matchedQuestion.unit_id !== answerPdf.unit_id ||
+    findAnswerForQuestion(matchedQuestion, [answerPdf])?.id !== answerPdf.id
+  ) {
+    return {
+      allowed: false,
+      reason: "This answer PDF does not match the requested question PDF.",
+    };
+  }
+
+  if (!isPublishedPdf(answerPdf, nowMs)) {
+    return { allowed: false, reason: "This answer PDF is not published." };
+  }
+
+  if (!isPublishedPdf(matchedQuestion, nowMs)) {
+    return { allowed: false, reason: "The matching question PDF is not published." };
+  }
+
+  if (answerPdf.unit_id) {
+    const { data: grants, error: grantsError } = await admin
+      .from("additional_practice_access")
+      .select("unit_id")
+      .eq("student_id", studentId)
+      .eq("subject_id", answerPdf.subject_id)
+      .eq("unit_id", answerPdf.unit_id)
+      .limit(1);
+
+    if (grantsError) {
+      throw new Error(
+        `Unable to verify approved unit answer access: ${grantsError.message}`
+      );
+    }
+
+    if (grants?.length) {
+      return { allowed: true, reason: "approved_additional_practice_access" };
+    }
+  }
+
+  let submissionsQuery = admin
     .from("student_submissions")
-    .select("answers_unlock_at, unit_id, submission_type, pdf_id")
+    .select("answers_unlock_at")
     .eq("student_id", studentId)
+    .eq("pdf_id", matchedQuestion.id)
     .eq("subject_id", answerPdf.subject_id)
     .or(
       "submission_type.eq.daily_pdf,and(submission_type.eq.practice,pdf_id.not.is.null)"
     );
 
-  const unlocked = (subs || []).some(
-    (s) =>
-      s.answers_unlock_at &&
-      nowMs >= new Date(s.answers_unlock_at).getTime() &&
-      (!answerPdf.unit_id || s.unit_id === answerPdf.unit_id)
+  submissionsQuery = answerPdf.unit_id
+    ? submissionsQuery.eq("unit_id", answerPdf.unit_id)
+    : submissionsQuery.is("unit_id", null);
+
+  const { data: submissions, error } = await submissionsQuery;
+  if (error) {
+    throw new Error(`Unable to verify answer submission: ${error.message}`);
+  }
+
+  const hasUnlockedSubmission = (submissions || []).some((submission) =>
+    isAnswerUnlockTimeReached(submission, now)
   );
 
-  if (unlocked) {
-    return { allowed: true, reason: "answer_unlocked_unit" };
+  if (hasUnlockedSubmission) {
+    return { allowed: true, reason: "answer_unlocked" };
   }
 
   return {
     allowed: false,
     reason:
-      "Answer is locked until 8:00 AM Sri Lanka time the day after submission.",
+      "Submit the matching paper and wait until its 8:00 AM Sri Lanka time unlock.",
   };
 }

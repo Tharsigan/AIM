@@ -19,9 +19,11 @@ export interface PdfDocumentCardProps {
   accent?: "question" | "answer" | "completed";
   primaryLabel?: string;
   onPrimary?: () => void;
+  onLockedPrimary?: () => void;
   primaryDisabled?: boolean;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  onLockedSecondary?: () => void;
   secondaryDisabled?: boolean;
   className?: string;
 }
@@ -42,9 +44,11 @@ export function PdfDocumentCard({
   accent = "question",
   primaryLabel = "View",
   onPrimary,
+  onLockedPrimary,
   primaryDisabled,
   secondaryLabel,
   onSecondary,
+  onLockedSecondary,
   secondaryDisabled,
   className,
 }: PdfDocumentCardProps) {
@@ -142,13 +146,17 @@ export function PdfDocumentCard({
         )}
 
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          {onPrimary && (
+          {(onPrimary || onLockedPrimary) && (
             <Button
               size="sm"
               variant={locked ? "outline" : "default"}
               className="flex-1"
-              disabled={primaryDisabled || locked}
-              onClick={onPrimary}
+              disabled={
+                locked
+                  ? !onLockedPrimary
+                  : primaryDisabled
+              }
+              onClick={locked ? onLockedPrimary : onPrimary}
             >
               {locked ? (
                 <Lock className="h-3.5 w-3.5" />
@@ -158,13 +166,15 @@ export function PdfDocumentCard({
               {primaryLabel}
             </Button>
           )}
-          {onSecondary && secondaryLabel && (
+          {(onSecondary || onLockedSecondary) && secondaryLabel && (
             <Button
               size="sm"
               variant="outline"
               className="flex-1"
-              disabled={secondaryDisabled}
-              onClick={onSecondary}
+              disabled={secondaryDisabled && !onLockedSecondary}
+              onClick={
+                secondaryDisabled ? onLockedSecondary : onSecondary
+              }
             >
               {secondaryLabel.toLowerCase().includes("submit") ? (
                 <ClipboardCheck className="h-3.5 w-3.5" />

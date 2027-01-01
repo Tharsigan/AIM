@@ -65,42 +65,36 @@ export async function GET() {
       for (const p of pdfs || []) accessibleQuestions.add(p.id);
       for (const p of pdfs || []) accessibleAnswers.add(p.id);
     } else {
-      try {
-        const admin = createAdminClient();
-        const questionRows = (pdfs || []).filter(
-          (p) => (p.pdf_type || "question") !== "answer"
-        );
-        const answerRows = (pdfs || []).filter((p) => p.pdf_type === "answer");
+      const admin = createAdminClient();
+      const questionRows = (pdfs || []).filter(
+        (p) => (p.pdf_type || "question") !== "answer"
+      );
+      const answerRows = (pdfs || []).filter((p) => p.pdf_type === "answer");
 
-        accessibleQuestions = await getAccessibleQuestionPdfIds(
+      accessibleQuestions = await getAccessibleQuestionPdfIds(
+        admin,
+        session.userId,
+        questionRows,
+        now
+      );
+
+      for (const ans of answerRows) {
+        const matched =
+          questionRows.find((q) => {
+            const hit = findAnswerForQuestion(q as typeof ans, [
+              ans as typeof ans,
+            ]);
+            return hit?.id === ans.id;
+          }) || null;
+
+        const access = await canStudentAccessAnswerPdf(
           admin,
           session.userId,
-          questionRows,
+          ans,
+          matched,
           now
         );
-
-        for (const ans of answerRows) {
-          const matched =
-            questionRows.find((q) => {
-              const hit = findAnswerForQuestion(q as typeof ans, [
-                ans as typeof ans,
-              ]);
-              return hit?.id === ans.id;
-            }) || null;
-
-          const access = await canStudentAccessAnswerPdf(
-            admin,
-            session.userId,
-            ans,
-            matched?.id || null,
-            now
-          );
-          if (access.allowed) accessibleAnswers.add(ans.id);
-        }
-      } catch {
-        // If service role unavailable, expose nothing
-        accessibleQuestions = new Set();
-        accessibleAnswers = new Set();
+        if (access.allowed) accessibleAnswers.add(ans.id);
       }
     }
   }

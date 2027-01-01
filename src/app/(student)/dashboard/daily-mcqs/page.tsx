@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Atom,
   FlaskConical,
@@ -49,13 +49,14 @@ interface Paper {
   availability_status: Availability;
   lock_reason: string | null;
   is_next: boolean;
-  answer_status: "locked" | "unlocked" | "preparing" | "none";
+  answer_status: "locked" | "preparing" | "available" | "none";
   answer_unlock_at: string | null;
   answer: {
     id: string;
     title: string;
     file_url: string | null;
   } | null;
+  previous_paper?: { id: string; title: string } | null;
   submission: {
     id: string;
     attempt_date: string;
@@ -130,6 +131,44 @@ interface DailyPayload {
 }
 
 type MainTab = "questions" | "answers" | "completed";
+type PdfNoticeState =
+  | "locked"
+  | "answer-locked"
+  | "preparing"
+  | "unavailable"
+  | "error";
+
+interface PdfNotice {
+  state: PdfNoticeState;
+  title: string;
+  previousPaper?: { id: string; title: string } | null;
+}
+
+const pdfNoticeContent: Record<
+  PdfNoticeState,
+  { title: string; message: string }
+> = {
+  locked: {
+    title: "Paper Locked",
+    message: "Complete your previous Daily Paper to unlock this paper.",
+  },
+  "answer-locked": {
+    title: "Answers Locked",
+    message: "Answers will be available at 8:00 AM tomorrow.",
+  },
+  preparing: {
+    title: "Paper Preparing",
+    message: "This paper is being prepared. Please check again later.",
+  },
+  unavailable: {
+    title: "PDF Unavailable",
+    message: "This PDF is currently unavailable.",
+  },
+  error: {
+    title: "Unable to Load Paper",
+    message: "We couldn’t load this paper. Please try again.",
+  },
+};
 
 export default function DailyPapersPage() {
   const { dict } = useI18n();
@@ -142,6 +181,7 @@ export default function DailyPapersPage() {
   const [authOpen, setAuthOpen] = useState(false);
   const [viewingUrl, setViewingUrl] = useState<string | null>(null);
   const [viewingTitle, setViewingTitle] = useState("");
+  const [pdfNotice, setPdfNotice] = useState<PdfNotice | null>(null);
   const [marksPaper, setMarksPaper] = useState<Paper | null>(null);
   const [marks, setMarks] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -150,16 +190,20 @@ export default function DailyPapersPage() {
   const [requestUnit, setRequestUnit] = useState<UnitGroup | null>(null);
   const [requestReason, setRequestReason] = useState("");
   const [requestingUnitId, setRequestingUnitId] = useState<string | null>(null);
+  const lastLoadedAtRef = useRef(0);
+  const refreshInProgressRef = useRef(false);
+  const viewerObjectUrlRef = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`/api/daily-papers?subject=${subject}`, {
         cache: "no-store",
       });
       const json = await res.json();
       setData(json);
-      if (json.unit_groups?.length) {
+      lastLoadedAtRef.current = Date.now();
+      if (!silent && json.unit_groups?.length) {
         const next = json.next_paper as Paper | null;
         const open = new Set<string>();
         if (next?.unit_id) open.add(next.unit_id);
@@ -167,13 +211,85 @@ export default function DailyPapersPage() {
         setExpandedUnits(open);
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [subject]);
+
+  const refreshQuietly = useCallback(async () => {
+    if (refreshInProgressRef.current) return;
+    refreshInProgressRef.current = true;
+    try {
+      await load(true);
+    } catch (error) {
+      toast({
+        title: "Could not refresh answers",
+        message:
+          error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      refreshInProgressRef.current = false;
+    }
+  }, [load, toast]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const papers = data?.completed_papers || [];
+    const now = Date.now();
+    const nextUnlockAt = papers.reduce((next, paper) => {
+      if (paper.answer_status !== "locked") return next;
+      const timestamp = paper.submission?.answers_unlock_at;
+      if (!timestamp) return next;
+      const unlockAt = Date.parse(timestamp);
+      return Number.isFinite(unlockAt) && unlockAt > now
+        ? Math.min(next, unlockAt)
+        : next;
+    }, Number.POSITIVE_INFINITY);
+
+    if (!Number.isFinite(nextUnlockAt)) return;
+    const timer = window.setTimeout(
+      () => {
+        if (document.visibilityState === "visible") {
+          void refreshQuietly();
+        }
+      },
+      Math.max(0, nextUnlockAt - Date.now() + 50)
+    );
+    return () => window.clearTimeout(timer);
+  }, [data?.completed_papers, refreshQuietly]);
+
+  const refreshDueAnswersOnReturn = useCallback(() => {
+    if (document.visibilityState !== "visible") return;
+    const now = Date.now();
+    const hasDueUnresolvedAnswer = (data?.completed_papers || []).some(
+      (paper) => {
+        const timestamp = paper.submission?.answers_unlock_at;
+        if (!timestamp || paper.answer_status === "available") return false;
+        const unlockAt = Date.parse(timestamp);
+        return Number.isFinite(unlockAt) && unlockAt <= now;
+      }
+    );
+
+    if (!hasDueUnresolvedAnswer || now - lastLoadedAtRef.current < 30_000) {
+      return;
+    }
+    void refreshQuietly();
+  }, [data?.completed_papers, refreshQuietly]);
+
+  useEffect(() => {
+    window.addEventListener("focus", refreshDueAnswersOnReturn);
+    document.addEventListener("visibilitychange", refreshDueAnswersOnReturn);
+    return () => {
+      window.removeEventListener("focus", refreshDueAnswersOnReturn);
+      document.removeEventListener(
+        "visibilitychange",
+        refreshDueAnswersOnReturn
+      );
+    };
+  }, [refreshDueAnswersOnReturn]);
 
   const toggleUnit = (id: string) => {
     setExpandedUnits((prev) => {
@@ -290,21 +406,113 @@ export default function DailyPapersPage() {
     }
   };
 
-  const openPdf = (url: string | null, title: string) => {
+  const closePdfViewer = useCallback(() => {
+    if (viewerObjectUrlRef.current) {
+      URL.revokeObjectURL(viewerObjectUrlRef.current);
+      viewerObjectUrlRef.current = null;
+    }
+    setViewingUrl(null);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (viewerObjectUrlRef.current) {
+        URL.revokeObjectURL(viewerObjectUrlRef.current);
+      }
+    },
+    []
+  );
+
+  const openPdf = async (
+    url: string | null,
+    title: string,
+    fallbackNotice: PdfNoticeState = "unavailable"
+  ) => {
     if (!data?.authenticated) {
       setAuthOpen(true);
       return;
     }
     if (!url) {
-      toast({
-        title: "Unavailable",
-        message: "This PDF is locked or not ready.",
-        type: "error",
-      });
+      setPdfNotice({ state: fallbackNotice, title });
       return;
     }
-    setViewingTitle(title);
-    setViewingUrl(url);
+
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (response.status === 401) {
+        setAuthOpen(true);
+        return;
+      }
+      if (!response.ok) {
+        const serverState = response.headers.get("X-Pdf-Access-State");
+        const validStates: PdfNoticeState[] = [
+          "locked",
+          "answer-locked",
+          "preparing",
+          "unavailable",
+          "error",
+        ];
+        const state = validStates.includes(serverState as PdfNoticeState)
+          ? (serverState as PdfNoticeState)
+          : response.status >= 500
+            ? "error"
+            : fallbackNotice;
+        setPdfNotice({ state, title });
+        return;
+      }
+
+      if (!response.headers.get("Content-Type")?.includes("application/pdf")) {
+        setPdfNotice({ state: "unavailable", title });
+        return;
+      }
+
+      const pdfBlob = await response.blob();
+      if (pdfBlob.size === 0) {
+        setPdfNotice({ state: "unavailable", title });
+        return;
+      }
+
+      closePdfViewer();
+      const objectUrl = URL.createObjectURL(pdfBlob);
+      viewerObjectUrlRef.current = objectUrl;
+      setViewingTitle(title);
+      setViewingUrl(objectUrl);
+    } catch {
+      setPdfNotice({ state: "error", title });
+    }
+  };
+
+  const showPdfNotice = (
+    state: PdfNoticeState,
+    paper: Paper,
+    includePreviousPaper = false
+  ) => {
+    setPdfNotice({
+      state,
+      title: paper.title,
+      previousPaper: includePreviousPaper
+        ? paper.previous_paper
+        : null,
+    });
+  };
+
+  const handleLockedPaperClick = (paper: Paper) => {
+    if (!data?.authenticated) {
+      setAuthOpen(true);
+      return;
+    }
+    showPdfNotice("locked", paper, true);
+  };
+
+  const openPreviousPaper = () => {
+    if (!pdfNotice?.previousPaper) return;
+    const previousPaper = pdfNotice.previousPaper;
+    setPdfNotice(null);
+    void openPdf(
+      `/api/pdfs/${previousPaper.id}/file`,
+      previousPaper.title,
+      "error"
+    );
   };
 
   const statusBadge = (status: Availability) => {
@@ -322,11 +530,19 @@ export default function DailyPapersPage() {
   };
 
   const completedQuestions = data?.completed_papers || [];
-  const dailyAnswers = completedQuestions.filter(
-    (p) => p.answer_status !== "none"
-  );
+  const answerGroups = (data?.unit_groups || [])
+    .map((group) => ({
+      ...group,
+      answers: group.papers.filter(
+        (paper) =>
+          paper.answer_status !== "none" &&
+          (paper.practice_access || Boolean(paper.submission))
+      ),
+    }))
+    .filter((group) => group.answers.length > 0);
+  const dailyAnswers = answerGroups.flatMap((group) => group.answers);
   const unlockedAnswers = dailyAnswers.filter(
-    (p) => p.answer_status === "unlocked" && p.answer?.file_url
+    (p) => p.answer_status === "available" && p.answer?.file_url
   );
 
   if (loading) {
@@ -451,8 +667,9 @@ export default function DailyPapersPage() {
             <CardTitle className="text-lg">Choose your starting unit</CardTitle>
             <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
               Begin from any {data.subject.name} unit that has study materials
-              uploaded. Earlier units stay accessible; forward units need admin
-              approval. This choice cannot be changed later.
+              uploaded. Complete each unit to unlock the next; units outside
+              that progression require admin approval. This choice cannot be
+              changed later.
             </p>
           </CardHeader>
           <CardContent className="p-0 space-y-3">
@@ -560,39 +777,40 @@ export default function DailyPapersPage() {
                     noContent ? "opacity-60" : ""
                   }`}
                 >
-                  <button
-                    type="button"
-                    disabled={noContent}
-                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left ${
-                      noContent
-                        ? "cursor-not-allowed"
-                        : "hover:bg-slate-50 dark:hover:bg-[#1D2330]"
-                    }`}
-                    onClick={() => {
-                      if (!noContent) toggleUnit(group.id);
-                    }}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {noContent ? (
-                        <Lock className="h-4 w-4 shrink-0 text-slate-400" />
-                      ) : open ? (
-                        <ChevronDown className="h-4 w-4 shrink-0" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0" />
-                      )}
-                      <div className="min-w-0">
-                        <p className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
-                          UNIT {String(group.unit_number).padStart(2, "0")} —{" "}
-                          {group.title}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {noContent
-                            ? "Content Not Available Yet"
-                            : `${group.completed_count}/${group.total_count} completed`}
-                        </p>
+                  <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
+                    <button
+                      type="button"
+                      disabled={noContent}
+                      className={`flex w-full min-w-0 items-center justify-between gap-3 text-left ${
+                        noContent
+                          ? "cursor-not-allowed"
+                          : "hover:bg-slate-50 dark:hover:bg-[#1D2330]"
+                      }`}
+                      onClick={() => {
+                        if (!noContent) toggleUnit(group.id);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {noContent ? (
+                          <Lock className="h-4 w-4 shrink-0 text-slate-400" />
+                        ) : open ? (
+                          <ChevronDown className="h-4 w-4 shrink-0" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
+                            UNIT {String(group.unit_number).padStart(2, "0")} —{" "}
+                            {group.title}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {noContent
+                              ? "Content Not Available Yet"
+                              : `${group.completed_count}/${group.total_count} completed`}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                       {noContent && (
                         <Badge variant="outline" className="text-[10px]">
                           Not uploaded
@@ -626,13 +844,14 @@ export default function DailyPapersPage() {
                             Rejected
                           </Badge>
                         )}
-                      {!noContent && group.can_request_practice && (
+                      </div>
+                    </button>
+                    {!noContent && group.can_request_practice && (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 text-xs"
-                          onClick={(e) => {
-                            e.stopPropagation();
+                          className="h-7 self-end text-xs sm:self-auto"
+                          onClick={() => {
                             setRequestUnit(group);
                             setRequestReason("");
                           }}
@@ -640,8 +859,7 @@ export default function DailyPapersPage() {
                           Request Access
                         </Button>
                       )}
-                    </div>
-                  </button>
+                  </div>
 
                   {open && (
                     <div className="border-t border-slate-100 dark:border-[#293140] p-3 sm:p-4">
@@ -675,7 +893,13 @@ export default function DailyPapersPage() {
                               }
                               statusSlot={
                                 <>
-                                  {statusBadge(paper.availability_status)}
+                                  {paper.practice_access ? (
+                                    <Badge className="bg-emerald-600 text-white">
+                                      Approved access
+                                    </Badge>
+                                  ) : (
+                                    statusBadge(paper.availability_status)
+                                  )}
                                   {paper.is_next && (
                                     <Badge className="bg-blue-600 text-white text-[10px]">
                                       Next
@@ -702,6 +926,9 @@ export default function DailyPapersPage() {
                                   : undefined
                               }
                               primaryDisabled={!canView}
+                              onLockedPrimary={() =>
+                                handleLockedPaperClick(paper)
+                              }
                               secondaryLabel={
                                 paper.availability_status === "available"
                                   ? "Submit"
@@ -741,74 +968,98 @@ export default function DailyPapersPage() {
       {mainTab === "answers" && (
         <div className="space-y-3">
           <p className="text-sm text-slate-600 dark:text-[#A1AAB8]">
-            Answer PDFs for papers you submitted. They unlock at 8:00 AM
-            (Asia/Colombo) the day after submission.
+            Answers for normally progressed papers unlock at 8:00 AM
+            (Asia/Colombo) the day after submission. Admin-approved units
+            include their published answers immediately.
           </p>
-          {dailyAnswers.length === 0 ? (
+          {answerGroups.length === 0 ? (
             <Card className="p-8 text-center text-slate-500">
-              No answers yet. Submit a Daily Paper first — answers appear here
-              after unlock.
+              No answers are available yet. Submit a Daily Paper or wait for
+              access to an approved unit.
             </Card>
           ) : (
-            <PdfCardGrid>
-              {dailyAnswers.map((paper) => {
-                const answerUnlocked =
-                  paper.answer_status === "unlocked" &&
-                  Boolean(paper.answer?.file_url);
-                return (
-                  <PdfDocumentCard
-                    key={paper.id}
-                    title={
-                      paper.answer?.title || `Answer — ${paper.title}`
-                    }
-                    subjectLabel={data.subject.name}
-                    subjectSlug={data.subject.slug}
-                    unitLabel={
-                      paper.unit
-                        ? `Unit ${String(paper.unit.unit_number).padStart(2, "0")}`
-                        : null
-                    }
-                    subtitle={`For: ${paper.title}`}
-                    accent="answer"
-                    locked={!answerUnlocked}
-                    lockReason={
-                      paper.answer_status === "locked"
-                        ? `Unlocks ${
-                            paper.answer_unlock_at
-                              ? formatDateTime(paper.answer_unlock_at)
-                              : "at 8:00 AM next day"
-                          }`
-                        : paper.answer_status === "preparing"
-                          ? "Answer is being prepared."
-                          : null
-                    }
-                    statusSlot={
-                      answerUnlocked ? (
-                        <Badge className="bg-emerald-600 text-white text-[10px] gap-1">
-                          <Unlock className="h-3 w-3" /> Unlocked
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] gap-1">
-                          <Clock className="h-3 w-3" /> Locked
-                        </Badge>
-                      )
-                    }
-                    primaryLabel={answerUnlocked ? "View" : "Locked"}
-                    onPrimary={
-                      answerUnlocked
-                        ? () =>
-                            openPdf(
-                              paper.answer!.file_url,
-                              paper.answer!.title ||
-                                `Answer — ${paper.title}`
-                            )
-                        : undefined
-                    }
-                    primaryDisabled={!answerUnlocked}
-                  />
-                );
-              })}
-            </PdfCardGrid>
+            answerGroups.map((group) => (
+              <Card
+                key={group.id}
+                className="space-y-3 p-4 sm:p-5"
+              >
+                <h2 className="font-semibold text-navy-900 dark:text-[#F1F5F9]">
+                  Unit {String(group.unit_number).padStart(2, "0")} — {group.title}
+                </h2>
+                <PdfCardGrid>
+                  {group.answers.map((paper) => {
+                    const answerAvailable =
+                      paper.answer_status === "available" &&
+                      Boolean(paper.answer?.file_url);
+                    return (
+                      <PdfDocumentCard
+                        key={paper.id}
+                        title={
+                          paper.answer?.title || `Answer — ${paper.title}`
+                        }
+                        subjectLabel={data.subject.name}
+                        subjectSlug={data.subject.slug}
+                        unitLabel={`Unit ${String(group.unit_number).padStart(2, "0")}`}
+                        subtitle={`For: ${paper.title}`}
+                        accent="answer"
+                        locked={!answerAvailable}
+                        lockReason={
+                          paper.answer_status === "locked"
+                            ? `Unlocks ${
+                                paper.answer_unlock_at
+                                  ? formatDateTime(paper.answer_unlock_at)
+                                  : "at 8:00 AM next day"
+                              }`
+                            : paper.answer_status === "preparing"
+                              ? "Answer is being prepared."
+                              : null
+                        }
+                        statusSlot={
+                          answerAvailable ? (
+                            <Badge className="bg-emerald-600 text-white text-[10px] gap-1">
+                              <Unlock className="h-3 w-3" /> View Answers
+                            </Badge>
+                          ) : paper.answer_status === "preparing" ? (
+                            <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] gap-1">
+                              <Clock className="h-3 w-3" /> Answers Preparing
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] gap-1">
+                              <Clock className="h-3 w-3" /> Answers Locked
+                            </Badge>
+                          )
+                        }
+                        primaryLabel={
+                          answerAvailable
+                            ? "View Answers"
+                            : paper.answer_status === "preparing"
+                              ? "Answers Preparing"
+                              : "Answers Locked"
+                        }
+                        onPrimary={
+                          answerAvailable
+                            ? () =>
+                                openPdf(
+                                  paper.answer!.file_url,
+                                  paper.answer!.title || `Answer — ${paper.title}`
+                                )
+                            : undefined
+                        }
+                        primaryDisabled={!answerAvailable}
+                        onLockedPrimary={() =>
+                          showPdfNotice(
+                            paper.answer_status === "preparing"
+                              ? "preparing"
+                              : "answer-locked",
+                            paper
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </PdfCardGrid>
+              </Card>
+            ))
           )}
         </div>
       )}
@@ -827,8 +1078,8 @@ export default function DailyPapersPage() {
           ) : (
             <PdfCardGrid>
               {completedQuestions.map((paper) => {
-                const answerUnlocked =
-                  paper.answer_status === "unlocked" &&
+                const answerAvailable =
+                  paper.answer_status === "available" &&
                   Boolean(paper.answer?.file_url);
                 return (
                   <PdfDocumentCard
@@ -854,13 +1105,17 @@ export default function DailyPapersPage() {
                     }
                     accent="completed"
                     statusSlot={
-                      answerUnlocked ? (
+                      answerAvailable ? (
                         <Badge className="bg-emerald-600 text-white text-[10px]">
-                          Answers ready
+                          View Answers
+                        </Badge>
+                      ) : paper.answer_status === "preparing" ? (
+                        <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px]">
+                          Answers Preparing
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-[10px]">
-                          Answers locked
+                          Answers Locked
                         </Badge>
                       )
                     }
@@ -871,15 +1126,29 @@ export default function DailyPapersPage() {
                         paper.title
                       )
                     }
-                    secondaryLabel="Answers"
+                    secondaryLabel={
+                      answerAvailable
+                        ? "View Answers"
+                        : paper.answer_status === "preparing"
+                          ? "Answers Preparing"
+                          : "Answers Locked"
+                    }
                     onSecondary={() => {
-                      if (!answerUnlocked) return;
+                      if (!answerAvailable) return;
                       openPdf(
                         paper.answer!.file_url,
                         paper.answer!.title || `Answer — ${paper.title}`
                       );
                     }}
-                    secondaryDisabled={!answerUnlocked}
+                    secondaryDisabled={!answerAvailable}
+                    onLockedSecondary={() =>
+                      showPdfNotice(
+                        paper.answer_status === "preparing"
+                          ? "preparing"
+                          : "answer-locked",
+                        paper
+                      )
+                    }
                   />
                 );
               })}
@@ -942,7 +1211,7 @@ export default function DailyPapersPage() {
       {/* PDF viewer */}
       <Dialog
         open={Boolean(viewingUrl)}
-        onClose={() => setViewingUrl(null)}
+        onClose={closePdfViewer}
         title={viewingTitle}
         maxWidth="max-w-5xl"
       >
@@ -955,6 +1224,49 @@ export default function DailyPapersPage() {
         )}
       </Dialog>
 
+      <Dialog
+        open={Boolean(pdfNotice)}
+        onClose={() => setPdfNotice(null)}
+        title={pdfNotice ? pdfNoticeContent[pdfNotice.state].title : undefined}
+        description={
+          pdfNotice ? pdfNoticeContent[pdfNotice.state].message : undefined
+        }
+        maxWidth="max-w-md"
+      >
+        {pdfNotice && (
+          <div className="space-y-6">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <p className="min-w-0 pt-0.5 text-sm font-medium leading-6 text-slate-700 dark:text-slate-200">
+                {pdfNotice.title}
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={() => setPdfNotice(null)}
+              >
+                Close
+              </Button>
+              {pdfNotice.state === "locked" &&
+                pdfNotice.previousPaper && (
+                  <Button
+                    type="button"
+                    className="w-full sm:w-auto"
+                    onClick={openPreviousPaper}
+                  >
+                    Go to Previous Paper
+                  </Button>
+                )}
+            </div>
+          </div>
+        )}
+      </Dialog>
+
       {/* Request Access form */}
       <Dialog
         open={Boolean(requestUnit)}
@@ -963,7 +1275,7 @@ export default function DailyPapersPage() {
           setRequestReason("");
         }}
         title="Request Access"
-        description="Ask an admin for permission to start this forward unit."
+        description="Ask an admin for permission to access this unit outside your normal progression."
       >
         {requestUnit && data && (
           <form onSubmit={requestPractice} className="space-y-4">

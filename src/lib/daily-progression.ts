@@ -13,6 +13,8 @@ import {
   slDateFromString,
 } from "@/lib/sl-time";
 
+export type AnswerStatus = "locked" | "preparing" | "available" | "none";
+
 export type PaperAvailability =
   | "available"
   | "completed"
@@ -25,7 +27,7 @@ export interface QuestionPaper extends PdfResource {
   availability_status: PaperAvailability;
   lock_reason: string | null;
   answer_pdf: PdfResource | null;
-  answer_status: "locked" | "unlocked" | "preparing" | "none";
+  answer_status: AnswerStatus;
   answer_unlock_at: string | null;
   submission: {
     id: string;
@@ -38,10 +40,15 @@ export interface QuestionPaper extends PdfResource {
   } | null;
 }
 
-/** Parse a global question number from titles like "Question 16", "Q16", "16". */
+export type QuestionAnswerPdf = Pick<
+  PdfResource,
+  "id" | "subject_id" | "unit_id" | "set_order" | "title"
+>;
+
+/** Parse a question number from question/answer titles like "Daily Ques 01". */
 export function parseQuestionNumber(title: string): number | null {
   const patterns = [
-    /(?:question|ques|q|paper)\s*0*(\d+)/i,
+    /\b(?:question|ques|answers?|q|paper)\s*0*(\d+)\b/i,
     /^0*(\d+)\s*[-–.]/,
     /^0*(\d+)$/,
   ];
@@ -88,37 +95,70 @@ export function sortQuestionPapers(
   });
 }
 
+function validSetOrder(value: number | null | undefined): number | null {
+  return Number.isInteger(value) && Number(value) > 0 ? Number(value) : null;
+}
+
 /**
  * Pair answer PDFs to question PDFs by unit + set_order / question number.
  */
-export function findAnswerForQuestion(
-  question: PdfResource,
-  answerPdfs: PdfResource[]
-): PdfResource | null {
-  const qNum = question.set_order ?? parseQuestionNumber(question.title);
+export function findAnswerForQuestion<T extends QuestionAnswerPdf>(
+  question: QuestionAnswerPdf,
+  answerPdfs: readonly T[]
+): T | null {
+  const questionOrder = validSetOrder(question.set_order);
+  const questionTitleNumber = parseQuestionNumber(question.title);
+  const questionNumber = questionOrder ?? questionTitleNumber;
+  if (questionNumber == null) return null;
+
   const candidates = answerPdfs.filter(
     (a) =>
       a.subject_id === question.subject_id &&
       (a.unit_id === question.unit_id || (!a.unit_id && !question.unit_id))
   );
 
-  if (qNum != null) {
-    const byOrder = candidates.find(
-      (a) => (a.set_order ?? parseQuestionNumber(a.title)) === qNum
-    );
-    if (byOrder) return byOrder;
-  }
+  for (const answer of candidates) {
+    const answerOrder = validSetOrder(answer.set_order);
+    const answerTitleNumber = parseQuestionNumber(answer.title);
 
-  // Fallback: title contains same number token
-  if (qNum != null) {
-    const byTitle = candidates.find((a) => {
-      const n = parseQuestionNumber(a.title);
-      return n === qNum;
-    });
-    if (byTitle) return byTitle;
+    if (
+      questionTitleNumber != null &&
+      answerTitleNumber != null &&
+      questionTitleNumber !== answerTitleNumber
+    ) {
+      continue;
+    }
+
+    if (questionOrder != null && answerOrder != null) {
+      if (questionOrder !== answerOrder) continue;
+      return answer;
+    }
+
+    const answerNumber = answerOrder ?? answerTitleNumber;
+    if (answerNumber === questionNumber) return answer;
   }
 
   return null;
+}
+
+export function isAnswerUnlockTimeReached(
+  submission: { answers_unlock_at?: string | null } | null,
+  now: Date = new Date()
+): boolean {
+  if (!submission?.answers_unlock_at) return false;
+  const unlockAt = Date.parse(submission.answers_unlock_at);
+  return Number.isFinite(unlockAt) && now.getTime() >= unlockAt;
+}
+
+export function getAnswerStatus(
+  answer: PdfResource | null,
+  submission: { answers_unlock_at?: string | null } | null,
+  now: Date = new Date()
+): AnswerStatus {
+  if (!submission) return answer ? "locked" : "none";
+  if (!isAnswerUnlockTimeReached(submission, now)) return "locked";
+  if (!answer || !isPublishedPdf(answer, now.getTime())) return "preparing";
+  return "available";
 }
 
 export function computeNextStreak(
@@ -185,34 +225,83 @@ export function unitHasContent(
 }
 
 /**
- * Units the student may work in without a new Request Access:
- * - All units with number <= starting unit (earlier + current start)
- * - Plus any units with approved additional_practice_access
+ * Normal progression starts at the selected unit and advances one unit at a
+ * time after every published question PDF in the current unit is submitted.
  */
-export function getAuthorizedUnitIds(params: {
+export function getSequentiallyAuthorizedUnitIds(params: {
   units: Unit[];
   startingUnit: Unit | null;
-  approvedAccessUnitIds: Set<string>;
+  questionPdfs: Array<{
+    id: string;
+    subject_id: string;
+    unit_id: string | null;
+  }>;
+  completedPdfIds: Set<string>;
 }): Set<string> {
-  const { units, startingUnit, approvedAccessUnitIds } = params;
+  const { units, startingUnit, questionPdfs, completedPdfIds } = params;
   const authorized = new Set<string>();
 
-  if (startingUnit) {
-    for (const u of units) {
-      if (u.unit_number <= startingUnit.unit_number) {
-        authorized.add(u.id);
-      }
-    }
-  }
+  if (!startingUnit) return authorized;
 
-  for (const id of approvedAccessUnitIds) {
-    authorized.add(id);
+  const subjectUnits = units
+    .filter((unit) => unit.subject_id === startingUnit.subject_id)
+    .sort((a, b) => a.unit_number - b.unit_number);
+  const startingIndex = subjectUnits.findIndex(
+    (unit) => unit.id === startingUnit.id
+  );
+  if (startingIndex < 0) return authorized;
+
+  for (let index = startingIndex; index < subjectUnits.length; index += 1) {
+    const unit = subjectUnits[index];
+    const unitPapers = questionPdfs.filter(
+      (pdf) =>
+        pdf.subject_id === startingUnit.subject_id && pdf.unit_id === unit.id
+    );
+
+    if (index !== startingIndex && unitPapers.length === 0) break;
+    authorized.add(unit.id);
+
+    if (
+      unitPapers.length === 0 ||
+      unitPapers.some((paper) => !completedPdfIds.has(paper.id))
+    ) {
+      break;
+    }
   }
 
   return authorized;
 }
 
-/** Daily sequence: published questions in authorized units only, global order preserved. */
+/**
+ * Authorized units include normal progression plus explicitly approved
+ * additional access. Approved units do not alter the normal progression set.
+ */
+export function getAuthorizedUnitIds(params: {
+  units: Unit[];
+  startingUnit: Unit | null;
+  approvedAccessUnitIds: Set<string>;
+  questionPdfs: Array<{
+    id: string;
+    subject_id: string;
+    unit_id: string | null;
+  }>;
+  completedPdfIds: Set<string>;
+}): Set<string> {
+  const authorized = getSequentiallyAuthorizedUnitIds(params);
+  const subjectId = params.startingUnit?.subject_id;
+  const unitById = new Map(params.units.map((unit) => [unit.id, unit]));
+
+  for (const unitId of params.approvedAccessUnitIds) {
+    const unit = unitById.get(unitId);
+    if (unit && (!subjectId || unit.subject_id === subjectId)) {
+      authorized.add(unitId);
+    }
+  }
+
+  return authorized;
+}
+
+/** Daily sequence: normal progression papers only, in global order. */
 export function papersInAuthorizedUnits(
   sortedQuestions: PdfResource[],
   authorizedUnitIds: Set<string>

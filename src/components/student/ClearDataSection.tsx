@@ -55,11 +55,24 @@ export function ClearDataSection({ email }: { email: string }) {
       }
       setChallengeId(json.challengeId);
       setEmailHint(json.emailHint || email);
+      setOtp("");
       setStep("otp");
       toast({
-        title: "Verification code sent",
-        message: `Check ${json.emailHint || "your email"} for a 6-digit code.`,
+        title:
+          json.delivery === "logged"
+            ? "Development code generated"
+            : "Verification code sent",
+        message:
+          json.delivery === "logged"
+            ? "Email delivery is not configured locally. Check the development server log for the code."
+            : `Check ${json.emailHint || "your email"} for a 6-digit code.`,
         type: "success",
+      });
+    } catch {
+      toast({
+        title: "Could not send code",
+        message: "The request failed. Check your connection and try again.",
+        type: "error",
       });
     } finally {
       setBusy(false);
@@ -87,6 +100,12 @@ export function ClearDataSection({ email }: { email: string }) {
       }
       setClearToken(json.clearToken);
       setStep("final");
+    } catch {
+      toast({
+        title: "Verification failed",
+        message: "The request failed. Check your connection and try again.",
+        type: "error",
+      });
     } finally {
       setBusy(false);
     }
@@ -120,6 +139,12 @@ export function ClearDataSection({ email }: { email: string }) {
         title: "Data cleared",
         message: json.message || "Your learning history was removed.",
         type: "success",
+      });
+    } catch {
+      toast({
+        title: "Clear failed",
+        message: "The request failed. Check your connection and try again.",
+        type: "error",
       });
     } finally {
       setBusy(false);
@@ -229,14 +254,25 @@ export function ClearDataSection({ email }: { email: string }) {
               className="tracking-[0.35em] text-center text-lg font-semibold"
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={reset}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy || otp.length !== 6}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={requestOtp}
+            >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Verify
+              Resend code
             </Button>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={reset}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy || otp.length !== 6}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Verify
+              </Button>
+            </div>
           </div>
         </form>
       </Dialog>

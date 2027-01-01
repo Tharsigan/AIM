@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  createClient,
   createAdminClient,
   requireAdmin,
 } from "@/lib/supabase/server";
@@ -64,19 +65,24 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  let adminSession;
   try {
-    adminSession = await requireAdmin();
+    await requireAdmin();
   } catch {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }
 
-  const body = await req.json();
-  const { requestId, status, adminNote } = body as {
+  let body: {
     requestId?: string;
     status?: "approved" | "rejected";
     adminNote?: string;
   };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const { requestId, status, adminNote } = body;
 
   if (!requestId || (status !== "approved" && status !== "rejected")) {
     return NextResponse.json(
@@ -85,68 +91,29 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const admin = createAdminClient();
-  const { data: request, error: fetchErr } = await admin
-    .from("additional_practice_requests")
-    .select("*")
-    .eq("id", requestId)
-    .maybeSingle();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_additional_practice_request", {
+    p_request_id: requestId,
+    p_status: status,
+    p_admin_note: adminNote || "",
+  });
 
-  if (fetchErr || !request) {
-    return NextResponse.json({ error: "Request not found." }, { status: 404 });
-  }
-
-  if (request.status !== "pending") {
-    return NextResponse.json(
-      { error: "This request has already been reviewed." },
-      { status: 409 }
-    );
-  }
-
-  const nowIso = new Date().toISOString();
-  const { error: updErr } = await admin
-    .from("additional_practice_requests")
-    .update({
-      status,
-      reviewed_at: nowIso,
-      reviewed_by: adminSession.userId,
-      admin_note: adminNote || "",
-      updated_at: nowIso,
-    })
-    .eq("id", requestId);
-
-  if (updErr) {
-    return NextResponse.json({ error: updErr.message }, { status: 500 });
-  }
-
-  if (status === "approved") {
-    const { error: accessErr } = await admin
-      .from("additional_practice_access")
-      .upsert(
-        {
-          student_id: request.student_id,
-          subject_id: request.subject_id,
-          unit_id: request.unit_id,
-          request_id: request.id,
-          granted_at: nowIso,
-          granted_by: adminSession.userId,
-        },
-        { onConflict: "student_id,unit_id" }
-      );
-
-    if (accessErr) {
-      return NextResponse.json({ error: accessErr.message }, { status: 500 });
-    }
-
-    // Extend student's current unit pointer so UI reflects new access
-    await admin
-      .from("student_subject_progression")
-      .update({
-        current_unit_id: request.unit_id,
-        updated_at: nowIso,
-      })
-      .eq("student_id", request.student_id)
-      .eq("subject_id", request.subject_id);
+  if (error) {
+    const statusCode =
+      error.code === "42501"
+        ? 403
+        : error.code === "P0002"
+          ? 404
+          : ["55000", "23514"].includes(error.code)
+            ? 409
+            : ["PGRST202", "42883"].includes(error.code)
+              ? 503
+              : 500;
+    const message =
+      statusCode === 503
+        ? "Atomic request review is not available yet. Apply migration 012_atomic_practice_request_review.sql."
+        : error.message;
+    return NextResponse.json({ error: message }, { status: statusCode });
   }
 
   return NextResponse.json({

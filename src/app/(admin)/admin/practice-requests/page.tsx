@@ -17,7 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
-import { formatDateTime } from "@/lib/utils";
 
 interface PracticeRequest {
   id: string;
@@ -39,6 +38,38 @@ interface PracticeRequest {
 
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
 type SubjectFilter = "all" | "physics" | "chemistry";
+const RESPONSE_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+function formatColomboDateTime(value: string | number) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-LK", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+function formatElapsedDuration(milliseconds: number) {
+  const totalMinutes = Math.floor(milliseconds / 60_000);
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+  if (days) return `${days}d ${hours}h`;
+  if (hours) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+function getRequestAge(requestedAt: string, now: number) {
+  const requestedMs = new Date(requestedAt).getTime();
+  return Number.isFinite(requestedMs)
+    ? Math.max(0, now - requestedMs)
+    : null;
+}
 
 function statusBadge(status: PracticeRequest["status"]) {
   if (status === "pending") {
@@ -70,6 +101,7 @@ export default function AdminPracticeRequestsPage() {
   const [subjectFilter, setSubjectFilter] = useState<SubjectFilter>("all");
   const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<PracticeRequest | null>(null);
+  const [now, setNow] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<{
     request: PracticeRequest;
     action: "approved" | "rejected";
@@ -99,6 +131,13 @@ export default function AdminPracticeRequestsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const updateNow = () => setNow(Date.now());
+    updateNow();
+    const timer = window.setInterval(updateNow, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -254,7 +293,19 @@ export default function AdminPracticeRequestsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#293140]">
-              {filtered.map((r) => (
+              {filtered.map((r) => {
+                const ageMs =
+                  r.status === "pending" && now !== null
+                    ? getRequestAge(r.requested_at, now)
+                    : null;
+                const deadline =
+                  ageMs !== null
+                    ? new Date(
+                        new Date(r.requested_at).getTime() + RESPONSE_WINDOW_MS
+                      )
+                    : null;
+                const overdue = ageMs !== null && ageMs > RESPONSE_WINDOW_MS;
+                return (
                 <tr
                   key={r.id}
                   className="bg-white dark:bg-[#171B24] hover:bg-slate-50/80 dark:hover:bg-[#1D2330]"
@@ -290,8 +341,25 @@ export default function AdminPracticeRequestsPage() {
                           : "—")}
                     </p>
                   </td>
-                  <td className="px-3 py-3 align-top text-xs text-slate-500 whitespace-nowrap">
-                    {formatDateTime(r.requested_at)}
+                  <td className="px-3 py-3 align-top text-xs text-slate-500">
+                    <div className="space-y-1 whitespace-nowrap">
+                      <p>{formatColomboDateTime(r.requested_at)}</p>
+                      {ageMs !== null && deadline && (
+                        <>
+                          <p className="text-slate-600 dark:text-[#A1AAB8]">
+                            Pending {formatElapsedDuration(ageMs)}
+                          </p>
+                          <p>
+                            Deadline {formatColomboDateTime(deadline.getTime())}
+                          </p>
+                          {overdue && (
+                            <Badge className="bg-red-600 text-white">
+                              Overdue · over 72 hours
+                            </Badge>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </td>
                   <td className="px-3 py-3 align-top">{statusBadge(r.status)}</td>
                   <td className="px-3 py-3 align-top">
@@ -335,7 +403,8 @@ export default function AdminPracticeRequestsPage() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -353,9 +422,37 @@ export default function AdminPracticeRequestsPage() {
             <div className="flex items-center gap-2">
               {statusBadge(detail.status)}
               <span className="text-xs text-slate-500">
-                {formatDateTime(detail.requested_at)}
+                {formatColomboDateTime(detail.requested_at)} · Asia/Colombo
               </span>
             </div>
+            {detail.status === "pending" && now !== null && (
+              <div className="rounded-lg border border-slate-200 dark:border-[#293140] p-3 text-xs">
+                {(() => {
+                  const ageMs = getRequestAge(detail.requested_at, now);
+                  if (ageMs === null) return <p>Pending duration unavailable.</p>;
+                  const deadline = new Date(
+                    new Date(detail.requested_at).getTime() +
+                      RESPONSE_WINDOW_MS
+                  );
+                  const overdue = ageMs > RESPONSE_WINDOW_MS;
+                  return (
+                    <div className="space-y-1">
+                      <p>Pending for {formatElapsedDuration(ageMs)}</p>
+                      <p>
+                        72-hour response deadline:{" "}
+                        {formatColomboDateTime(deadline.getTime())} ·
+                        Asia/Colombo
+                      </p>
+                      {overdue && (
+                        <Badge className="bg-red-600 text-white">
+                          Overdue · over 72 hours
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
             <div className="rounded-xl border border-slate-200 dark:border-[#293140] p-3 space-y-1.5">
               <p>
                 <span className="text-slate-500">Student:</span>{" "}

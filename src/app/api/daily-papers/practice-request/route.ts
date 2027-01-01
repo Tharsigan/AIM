@@ -13,7 +13,7 @@ import type { Unit } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 /**
- * Student requests access to a forward unit beyond their authorized progression.
+ * Student requests access to a content-available unit outside normal progression.
  * Requires: content available, not already authorized, no pending duplicate.
  */
 export async function POST(req: Request) {
@@ -67,31 +67,44 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unit not found." }, { status: 404 });
   }
 
-  const [{ data: progression }, { data: allUnits }, { data: accessRows }, { data: pdfs }] =
-    await Promise.all([
-      admin
-        .from("student_subject_progression")
-        .select("*")
-        .eq("student_id", session.userId)
-        .eq("subject_id", unit.subject_id)
-        .maybeSingle(),
-      admin
-        .from("units")
-        .select("*")
-        .eq("subject_id", unit.subject_id)
-        .order("unit_number"),
-      admin
-        .from("additional_practice_access")
-        .select("unit_id")
-        .eq("student_id", session.userId)
-        .eq("subject_id", unit.subject_id),
-      admin
-        .from("pdf_resources")
-        .select("id, unit_id, status, scheduled_publish_at, pdf_type")
-        .eq("subject_id", unit.subject_id)
-        .neq("pdf_type", "answer")
-        .in("status", ["published", "scheduled"]),
-    ]);
+  const [
+    { data: progression },
+    { data: allUnits },
+    { data: accessRows },
+    { data: pdfs },
+    { data: submissions },
+  ] = await Promise.all([
+    admin
+      .from("student_subject_progression")
+      .select("*")
+      .eq("student_id", session.userId)
+      .eq("subject_id", unit.subject_id)
+      .maybeSingle(),
+    admin
+      .from("units")
+      .select("*")
+      .eq("subject_id", unit.subject_id)
+      .order("unit_number"),
+    admin
+      .from("additional_practice_access")
+      .select("unit_id")
+      .eq("student_id", session.userId)
+      .eq("subject_id", unit.subject_id),
+    admin
+      .from("pdf_resources")
+      .select("id, subject_id, unit_id, status, scheduled_publish_at, pdf_type")
+      .eq("subject_id", unit.subject_id)
+      .neq("pdf_type", "answer")
+      .in("status", ["published", "scheduled"]),
+    admin
+      .from("student_submissions")
+      .select("pdf_id")
+      .eq("student_id", session.userId)
+      .eq("subject_id", unit.subject_id)
+      .or(
+        "submission_type.eq.daily_pdf,and(submission_type.eq.practice,pdf_id.not.is.null)"
+      ),
+  ]);
 
   if (!progression) {
     return NextResponse.json(
@@ -122,30 +135,21 @@ export async function POST(req: Request) {
   const approvedAccessUnitIds = new Set(
     (accessRows || []).map((a) => a.unit_id as string)
   );
+  const completedPdfIds = new Set(
+    (submissions || []).map((submission) => submission.pdf_id).filter(Boolean)
+  );
   const authorized = getAuthorizedUnitIds({
     units: (allUnits || []) as Unit[],
     startingUnit: startingUnit as Unit | null,
     approvedAccessUnitIds,
+    questionPdfs,
+    completedPdfIds,
   });
 
   if (authorized.has(unitId) || approvedAccessUnitIds.has(unitId)) {
     return NextResponse.json(
       { error: "You already have access to this unit." },
       { status: 409 }
-    );
-  }
-
-  // Forward units only (beyond starting unit number)
-  if (
-    startingUnit &&
-    (unit as Unit).unit_number <= (startingUnit as Unit).unit_number
-  ) {
-    return NextResponse.json(
-      {
-        error:
-          "This unit is already within your starting progression. No request needed.",
-      },
-      { status: 400 }
     );
   }
 
@@ -195,6 +199,12 @@ export async function POST(req: Request) {
   }
 
   if (error || !row) {
+    if (error?.code === "23505") {
+      return NextResponse.json(
+        { error: "A pending request already exists for this unit." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       {
         error:

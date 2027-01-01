@@ -17,6 +17,7 @@ export default async function YouTubePage() {
       configured={result.configured}
       error={result.error}
       nextPageToken={result.nextPageToken}
+      channelUrl={result.channelUrl}
     />
   );
 }

@@ -3,9 +3,18 @@ import type { YouTubeVideo } from "@/types/database";
 export interface YouTubeFetchResult {
   configured: boolean;
   videos: YouTubeVideo[];
+  channelUrl?: string | null;
   nextPageToken?: string | null;
   totalResults?: number;
   error?: string;
+}
+
+export function getYouTubeChannelUrl(): string | null {
+  const channelId = process.env.YOUTUBE_CHANNEL_ID?.trim();
+  if (!channelId || channelId.includes("your-youtube")) {
+    return null;
+  }
+  return `https://www.youtube.com/channel/${encodeURIComponent(channelId)}`;
 }
 
 /**
@@ -119,6 +128,7 @@ export async function fetchYouTubeVideos(
     return {
       configured: true,
       videos,
+      channelUrl: getYouTubeChannelUrl(),
       nextPageToken: playlistData?.nextPageToken || null,
       totalResults: playlistData?.pageInfo?.totalResults,
     };

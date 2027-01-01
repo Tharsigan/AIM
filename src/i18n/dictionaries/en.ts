@@ -224,6 +224,7 @@ export const en = {
     loadMore: "Load More Videos",
     loadingMore: "Loading...",
     watchOnYoutube: "Watch on YouTube",
+    goToChannel: "Go to Channel",
     publishedOn: "Published",
   },
 

@@ -11,6 +11,7 @@ import {
   BarChart3,
   ArrowRight,
   Youtube,
+  ExternalLink,
   CheckCircle2,
   Sparkles,
 } from "lucide-react";
@@ -26,6 +27,7 @@ interface HomeViewProps {
   whatsappUrl: string;
   youtubeResult: {
     videos: YouTubeVideo[];
+    channelUrl?: string | null;
     configured: boolean;
     error?: string;
   };
@@ -259,12 +261,26 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-[#A1AAB8]">{dict.home.videosSubtitle}</p>
             </div>
-            <Link href="/youtube" className="w-full sm:w-auto">
-              <Button variant="outline" className="w-full sm:w-auto min-h-[44px]">
-                {dict.home.viewAllVideos}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+              {youtubeResult.channelUrl && (
+                <a
+                  href={youtubeResult.channelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 transition-colors"
+                >
+                  <Youtube className="h-4 w-4 shrink-0" />
+                  <span>{dict.youtube.goToChannel}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                </a>
+              )}
+              <Link href="/youtube" className="w-full sm:w-auto">
+                <Button variant="outline" className="w-full sm:w-auto min-h-[44px]">
+                  {dict.home.viewAllVideos}
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <VideoGrid

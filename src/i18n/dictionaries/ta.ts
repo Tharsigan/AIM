@@ -226,6 +226,7 @@ export const ta: TranslationDictionary = {
     loadMore: "மேலும் காணொளிகளை ஏற்றவும்",
     loadingMore: "ஏற்றப்படுகிறது...",
     watchOnYoutube: "YouTube-இல் பார்க்க",
+    goToChannel: "சேனலுக்குச் செல்ல",
     publishedOn: "வெளியிடப்பட்டது",
   },
 

@@ -177,3 +177,20 @@
 .page-in {
   animation: pageIn 0.2s ease-out;
 }
+
+@keyframes mascotFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-mascot-float {
+    animation: mascotFloat 4s ease-in-out infinite;
+    will-change: transform;
+  }
+}

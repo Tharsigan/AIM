@@ -151,6 +151,8 @@ export const en = {
       "Create a free account to track daily papers, unlock answers, and monitor progress.",
     createFreeAccount: "Create Account",
     browseLibrary: "Open Daily Papers",
+    mascotHeroAlt: "AIM mascot giving a thumbs up with a study book and upward arrow",
+    mascotCheerAlt: "AIM mascot cheering with a raised fist and study book",
   },
 
   about: {

@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
 import { VideoGrid } from "@/components/youtube/VideoGrid";
+import { Mascot } from "@/components/ui/Mascot";
 import { useI18n } from "@/i18n/provider";
 import type { YouTubeVideo } from "@/types/database";
 
@@ -41,57 +42,67 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
       {/* HERO SECTION */}
       <section className="relative overflow-hidden bg-navy-950 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(53,112,189,0.28),_transparent_55%)]" />
-        <div className="container relative mx-auto px-4 sm:px-6 py-8 sm:py-14 lg:py-28">
-          <div className="max-w-3xl space-y-4 sm:space-y-5 lg:space-y-6">
-            <Badge className="bg-navy-800/90 text-navy-100 border-navy-700 px-3 py-1 text-[11px] sm:text-xs max-w-full">
-              <Sparkles className="h-3.5 w-3.5 mr-1.5 inline text-sky-300 shrink-0" />
-              <span className="truncate">{dict.home.badge}</span>
-            </Badge>
+        <div className="container relative mx-auto px-4 sm:px-6 py-8 sm:py-14 lg:py-24">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8 lg:gap-12">
+            <div className="max-w-2xl space-y-4 sm:space-y-5 lg:space-y-6">
+              <Badge className="bg-navy-800/90 text-navy-100 border-navy-700 px-3 py-1 text-[11px] sm:text-xs max-w-full">
+                <Sparkles className="h-3.5 w-3.5 mr-1.5 inline text-sky-300 shrink-0" />
+                <span className="truncate">{dict.home.badge}</span>
+              </Badge>
 
-            <h1 className="text-[clamp(1.65rem,6.5vw,2.35rem)] sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.2] sm:leading-[1.15] text-balance">
-              {dict.home.heroTitle}
-            </h1>
+              <h1 className="text-[clamp(1.65rem,6.5vw,2.35rem)] sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.2] sm:leading-[1.15] text-balance">
+                {dict.home.heroTitle}
+              </h1>
 
-            <p className="text-sm sm:text-lg lg:text-xl text-slate-300 leading-relaxed max-w-2xl">
-              {dict.home.heroSubtitle}
-            </p>
+              <p className="text-sm sm:text-lg lg:text-xl text-slate-300 leading-relaxed max-w-2xl">
+                {dict.home.heroSubtitle}
+              </p>
 
-            <p className="text-xs sm:text-base italic text-amber-300/95 font-medium border-l-2 border-amber-400 pl-3 sm:pl-3.5 leading-relaxed">
-              &ldquo;{dict.common.motto}&rdquo;
-            </p>
+              <p className="text-xs sm:text-base italic text-amber-300/95 font-medium border-l-2 border-amber-400 pl-3 sm:pl-3.5 leading-relaxed">
+                &ldquo;{dict.common.motto}&rdquo;
+              </p>
 
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
-              <Link href="/dashboard/daily-mcqs" className="w-full sm:w-auto">
-                <Button
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
+                <Link href="/dashboard/daily-mcqs" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto min-h-[48px] bg-white text-navy-950 hover:bg-slate-100 font-semibold shadow-sm"
+                  >
+                    {dict.home.startLearning}
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </Button>
+                </Link>
+                <WhatsAppButton
+                  url={whatsappUrl}
+                  label={dict.nav.joinWhatsapp}
                   size="lg"
-                  className="w-full sm:w-auto min-h-[48px] bg-white text-navy-950 hover:bg-slate-100 font-semibold shadow-sm"
-                >
-                  {dict.home.startLearning}
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </Button>
-              </Link>
-              <WhatsAppButton
-                url={whatsappUrl}
-                label={dict.nav.joinWhatsapp}
-                size="lg"
-                variant="outline"
-                className="w-full sm:w-auto"
-              />
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                />
+              </div>
+
+              <div className="pt-2 sm:pt-5 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-slate-300">
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>{dict.home.highlight1}</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>{dict.home.highlight2}</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>{dict.home.highlight3}</span>
+                </span>
+              </div>
             </div>
 
-            <div className="pt-2 sm:pt-5 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 sm:gap-x-6 sm:gap-y-2 text-xs sm:text-sm text-slate-300">
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>{dict.home.highlight1}</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>{dict.home.highlight2}</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span>{dict.home.highlight3}</span>
-              </span>
+            <div className="flex justify-center lg:justify-end shrink-0">
+              <Mascot
+                variant="hero"
+                priority
+                className="w-[200px] sm:w-[320px] lg:w-[440px] xl:w-[470px]"
+              />
             </div>
           </div>
         </div>
@@ -294,29 +305,35 @@ export function HomeView({ whatsappUrl, youtubeResult }: HomeViewProps) {
       {/* WHATSAPP COMMUNITY SECTION */}
       <section className="py-12 sm:py-16 lg:py-20 bg-navy-900 text-white">
         <div className="container mx-auto px-4 sm:px-6">
-          <div className="max-w-3xl mx-auto text-center space-y-4 sm:space-y-5">
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-balance">
-              {dict.home.ctaTitle}
-            </h2>
-            <p className="text-slate-300 text-sm sm:text-lg leading-relaxed">
-              {dict.home.ctaSubtitle}
-            </p>
-            <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3 pt-2">
-              <Link href="/register" className="w-full sm:w-auto">
-                <Button
+          <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-6 sm:gap-10 text-center md:text-left">
+            <Mascot
+              variant="cheer"
+              className="w-[190px] sm:w-[220px] lg:w-[240px]"
+            />
+            <div className="max-w-xl space-y-4 sm:space-y-5">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-balance">
+                {dict.home.ctaTitle}
+              </h2>
+              <p className="text-slate-300 text-sm sm:text-lg leading-relaxed">
+                {dict.home.ctaSubtitle}
+              </p>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center md:justify-start gap-3 pt-2">
+                <Link href="/register" className="w-full sm:w-auto">
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto min-h-[48px] bg-white text-navy-950 hover:bg-slate-100 font-semibold"
+                  >
+                    {dict.home.createFreeAccount}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <WhatsAppButton
+                  url={whatsappUrl}
+                  label={dict.footer.joinWhatsappCommunity}
                   size="lg"
-                  className="w-full sm:w-auto min-h-[48px] bg-white text-navy-950 hover:bg-slate-100 font-semibold"
-                >
-                  {dict.home.createFreeAccount}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <WhatsAppButton
-                url={whatsappUrl}
-                label={dict.footer.joinWhatsappCommunity}
-                size="lg"
-                className="w-full sm:w-auto"
-              />
+                  className="w-full sm:w-auto"
+                />
+              </div>
             </div>
           </div>
         </div>
